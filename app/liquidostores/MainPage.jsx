@@ -1,12 +1,13 @@
 "use client";
 
 import React from "react";
-import Image from "next/image";
 import toast, { Toaster } from "react-hot-toast";
 import { FaSadTear } from "react-icons/fa";
 import { GiMeltingIceCube } from "react-icons/gi";
 import { useStore } from "../context/StoreContext";
 import { flyToCartAnimation } from "../utils/flyToCart";
+import ProductImage from "./components/ProductImage";
+
 
 export default function MainPage() {
   const {
@@ -20,6 +21,9 @@ export default function MainPage() {
     searchResults,
     leftCartRef,
     topCartRef,
+    loading,
+    loadingProducts,
+    shopReady,
   } = useStore();
 
   const [selectedProduct, setSelectedProduct] = React.useState(null);
@@ -76,6 +80,20 @@ export default function MainPage() {
       setSelectedVariant(variant);
     }
   };
+
+if (!shopReady || loadingProducts) {
+  return (
+    <div className="w-full min-h-[400px] flex items-center justify-center">
+      <div className="flex flex-col items-center gap-3">
+        <div className="w-10 h-10 border-4 border-gray-200 border-t-[#1C4672] rounded-full animate-spin" />
+
+        <p className="text-sm text-gray-500">
+          Loading products...
+        </p>
+      </div>
+    </div>
+  );
+}
 
   return (
     <div className="md:p-6 p-2 grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-5 gap-4 relative">
@@ -134,20 +152,16 @@ export default function MainPage() {
 
           <div
             key={`${product.id}-${index}`}
-            className="bg-white rounded-lg overflow-hidden shadow-sm w-full max-w-[250px] mx-auto"
+            className="bg-white rounded-lg overflow-hidden shadow-sm w-full max-w-[250px]"
           >
 
             <div className="w-full h-[220px] flex items-center justify-center">
 
-              <Image
-                src={
-                  product.image ||
-                  "/products/placeholder.png"
-                }
+              <ProductImage
+                image={product.image}
                 alt={product.name}
                 width={200}
                 height={200}
-                priority
                 className="object-contain h-full w-auto"
               />
 
@@ -233,15 +247,12 @@ export default function MainPage() {
               className="w-full h-44 flex justify-center items-center"
             >
 
-              <Image
-                src={
-                  selectedProduct.image ||
-                  "/products/placeholder.png"
-                }
+              <ProductImage
+                image={selectedProduct.image}
                 alt={selectedProduct.name}
                 width={220}
                 height={180}
-                className="object-contain h-full"
+                className="object-contain h-full w-auto"
               />
 
             </div>
@@ -309,7 +320,9 @@ export default function MainPage() {
                           : "border-gray-300"
                       }`}
                     >
-                      Pack of {variant.packSize}
+                      {variant.packSize
+                        ? `Pack of ${variant.packSize}`
+                        : "Single Item"}
                     </button>
                   ))}
 
@@ -336,7 +349,7 @@ export default function MainPage() {
                   </span>
 
                   <span>
-                    {selectedVariant.packSize}
+                    {selectedVariant.packSize || "Single Item"}
                   </span>
                 </div>
 
@@ -383,11 +396,11 @@ export default function MainPage() {
 
                   name: selectedProduct.name,
 
-                  category:
-                    selectedProduct.category,
+                  categories:
+                    selectedProduct.categories?.name,
 
-                  option:
-                    selectedProduct.option,
+                  options:
+                    selectedProduct.options?.name,
 
                   image: selectedProduct.image,
 

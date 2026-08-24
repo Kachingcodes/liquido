@@ -3,6 +3,8 @@ import { useStore } from "@/app/context/StoreContext";
 import { AnimatePresence, motion } from "framer-motion";
 import { X, Trash2 } from "lucide-react";
 import { useRouter } from 'next/navigation';
+import ProductImage from "./components/ProductImage";
+
 
 export default function Cart() {
    const router = useRouter();
@@ -74,17 +76,17 @@ export default function Cart() {
             {/* Cart Items */}
             <div className="p-4 overflow-y-auto flex-1">
 
-  {cart.length === 0 ? (
+              {cart.length === 0 ? (
 
-    <div className="flex flex-col items-center justify-center h-full text-gray-500 gap-3">
+                <div className="flex flex-col items-center justify-center h-full text-gray-500 gap-3">
 
-      <Trash2 size={40} />
+                  <Trash2 size={40} />
 
-      <p>Your cart is empty.</p>
+                  <p>Your cart is empty.</p>
 
-    </div>
+                </div>
 
-  ) : (
+              ) : (
 
     <div className="flex flex-col gap-3">
                 <AnimatePresence>
@@ -99,10 +101,12 @@ export default function Cart() {
                       className="flex justify-between items-center border-b py-3"
                     >
                         <div>
-                          <img
-                            src={item.image}
+                          <ProductImage
+                            image={item.image}
                             alt={item.name}
-                            className="w-20 h-auto object-contain"
+                            width={80}
+                            height={80}
+                            className="w-20 h-20 object-contain"
                           />
                         </div>
 
@@ -131,21 +135,21 @@ export default function Cart() {
                         </div>
 
                         <div className="flex flex-col items-end justify-end gap-5">
-                          <button onClick={() => removeFromCart(item.id)}>
+                          <button onClick={() => removeFromCart(item.variantId)}>
                             <Trash2 size={18} className="text-red-500" />
                           </button>
 
                           <div className="flex items-center gap-3 border rounded-lg px-2 py-1">
                             <button
                               className="w-7 h-7 rounded hover:bg-gray-100 transition"
-                              onClick={() => decreaseQty(item.id)}
+                              onClick={() => decreaseQty(item.variantId)}
                             >
                               -
                             </button>
                             <span>{item.qty}</span>
                             <button
                               className="w-7 h-7 rounded hover:bg-gray-100 transition"
-                              onClick={() => increaseQty(item.id)}
+                              onClick={() => increaseQty(item.variantId)}
                             >
                               +
                             </button>

@@ -4,8 +4,9 @@ import { useStore } from "../context/StoreContext";
 import { motion, AnimatePresence } from "framer-motion";
 import toast from "react-hot-toast";
 import { Quicksand } from "next/font/google";
-import Image from "next/image";
+import ProductImage from "../liquidostores/components/ProductImage";
 import { assets } from "@/public/assets";
+import Image from "next/image";
 import { db } from "../../firebase/firebase"; // your Firebase config
 import { collection, addDoc, Timestamp, doc,
    getDoc, getDocs, updateDoc, onSnapshot, query } from "firebase/firestore";
@@ -843,12 +844,12 @@ return (
 
                         <div className="w-20 h-20 rounded-2xl overflow-hidden bg-gray-100 flex-shrink-0">
 
-                          <Image
-                            src={item.image}
-                            alt={item.name}
-                            width={80}
-                            height={80}
-                            className="w-full h-full object-cover"
+                          <ProductImage
+                              image={item.image}
+                              alt={item.name}
+                              width={100}
+                              height={100}
+                              className="w-24 h-24 object-contain"
                           />
 
                         </div>

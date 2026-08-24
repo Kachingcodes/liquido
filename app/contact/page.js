@@ -1,6 +1,5 @@
 'use client'
 import AboutNav from './AboutNav';
-import AboutTop from './AboutTop';
 import AboutUs from './AboutUs';
 import Contact from './Contact';
 import Frequent from './Frequent';
@@ -13,9 +12,8 @@ export default function About() {
   return (
     <>
       <AboutNav/>
-      <AboutTop/>
-      <Contact/>
       <AboutUs/>
+      <Contact/>
       <Frequent/>
       <Wave/>
       <Footer/>

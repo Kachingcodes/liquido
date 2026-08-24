@@ -1,11 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { Settings2, Truck, CircleHelp, LayoutGrid, Boxes } from "lucide-react";
+import { Settings2, Truck, CircleHelp, LayoutGrid, Boxes, Megaphone, HomeIcon } from "lucide-react";
 
 import DeliveryFees from "./DeliveryFees";
 import FAQs from "./FAQs";
 import Categories from "./Categories";
+import HomeInfo from "./HomeInfo";
+import HeroInfo from "./storeinfo/HeroInfo";
+import AboutHeroInfo from "./storeinfo/AboutHeroInfo";
+import Adverts from "./Adverts";
 
 
 export default function Configuration() {
@@ -26,6 +30,26 @@ export default function Configuration() {
       id: "categories",
       label: "Categories",
       icon: LayoutGrid,
+    },
+    {
+      id: "heroinfo",
+      label: "Hero Info",
+      icon: LayoutGrid,
+    },
+    {
+      id: "homeinfo",
+      label: "Home Info",
+      icon: HomeIcon,
+    },
+    {
+      id: "adverts",
+      label: "Adverts",
+      icon: Megaphone,
+    },
+    {
+      id: "aboutheroinfo",
+      label: "About Hero Info",
+      icon: HomeIcon,
     },
   ];
 
@@ -106,6 +130,14 @@ export default function Configuration() {
             {tab === "faqs" && <FAQs />}
 
             {tab === "categories" && <Categories />}
+
+            {tab === "homeinfo" && <HomeInfo />}
+
+            {tab === "heroinfo" && <HeroInfo />}
+
+            {tab === "aboutheroinfo" && <AboutHeroInfo />}
+
+            {tab === "adverts" && <Adverts/>}
 
         </div>
 

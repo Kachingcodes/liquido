@@ -5,9 +5,11 @@ import { assets } from '@/public/assets';
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { LogOut, ShoppingBag, Package, MessageSquare, HomeIcon,
-     StoreIcon, TruckIcon, Boxes, Settings2 } from "lucide-react";
+     StoreIcon, TruckIcon, Boxes, Settings2, Inbox } from "lucide-react";
 import { LuLayoutDashboard } from "react-icons/lu";
 import { Quicksand } from 'next/font/google';
+import { signOut } from "firebase/auth";
+import { auth } from "../../firebase/firebase";
 
 
 const quick = Quicksand({
@@ -21,27 +23,28 @@ const AdminSidebar = ({ isMobile = false, onSelect }) => {
 
       const router = useRouter();
 
-      async function handleLogout() {
-        try{
-            await fetch("/api/sessionLogout", {
-                method: "POST",
-            });
+async function handleLogout() {
+  try {
+    await fetch("/api/sessionLogout", {
+      method: "POST",
+    });
 
-            await signOut(auth);
+    await signOut(auth);
 
-            router.refresh();
+    localStorage.removeItem("adminEmail");
 
-            router.replace("/login");
-        } catch (error) {
-            console.error(error);
-        }
-      }
+    router.refresh();
+    router.replace("/login");
+  } catch (error) {
+    console.error("Logout failed:", error);
+  }
+}
     
 
 
     return (
-        <aside className="h-full w-full bg-[#1C4672] flex flex-col">
-            <div>
+        <aside className="h-screen w-full bg-[#1C4672] flex flex-col">
+            <div className="flex flex-col flex-1 min-h-0">
                 <div className="relative w-32 h-auto py-6 mx-auto">
                     <Image src={assets.logo} alt="logo" className="object-contain" priority/>
                 </div>
@@ -52,7 +55,7 @@ const AdminSidebar = ({ isMobile = false, onSelect }) => {
                     Liquido Admin
                 </div>
                 
-                <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-2 text-white">     
+                <nav className="flex-1 min-h-0 overflow-y-auto px-3 py-4 space-y-2 text-white">     
                     <Link
                     href="/admin/dashboard"
                     className="block px-2 py-2 rounded-lg hover:bg-[#4C86C4] transition"
@@ -99,13 +102,23 @@ const AdminSidebar = ({ isMobile = false, onSelect }) => {
                     onClick={onSelect}
                     >
                     <div className="flex items-center gap-2">
-                        <MessageSquare size={16}/> Messages
+                        <Inbox size={16}/> Inquiries
                     </div>
+                    </Link>
+
+                    <Link
+                        href="/admin/testimonials"
+                        className="block px-2 py-2 rounded-lg hover:bg-[#4C86C4] transition"
+                        onClick={onSelect}
+                        >
+                        <div className="flex items-center gap-2">
+                            <MessageSquare size={16}/> Testimonials
+                        </div>
                     </Link>
 
                     <Link 
                     href="/admin/configuration"               
-                    className="block px-3 py-2 rounded-lg hover:bg-[#4C86C4] transition"
+                    className="block px-2 py-2 rounded-lg hover:bg-[#4C86C4] transition"
                     onClick={onSelect}
                     >
                         <div className="flex items-center gap-2">

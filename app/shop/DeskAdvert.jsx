@@ -21,7 +21,7 @@ const DeskAdvert = () => {
 
   return (
     <div
-      className="relative w-full max-w-5xl h-28 overflow-hidden rounded-xl shadow-md"
+      className="relative w-full h-28 lg:h-32 overflow-hidden rounded-xl shadow-md"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >

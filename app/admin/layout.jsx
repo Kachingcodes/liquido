@@ -3,6 +3,8 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import AdminSidebar from "./AdminSidebar";
 import { Menu, X, Sun, Moon } from "lucide-react";
+import { Toaster } from "react-hot-toast";
+
 
 export default function AdminLayout({ children }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -116,6 +118,7 @@ export default function AdminLayout({ children }) {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4 }}
           >
+            <Toaster position="top-right" />
             {children}
           </motion.div>
         </div>

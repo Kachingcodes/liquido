@@ -1,84 +1,153 @@
 import React, { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Compass, ArrowLeft, ArrowRight, Instagram,  Linkedin, Facebook } from "lucide-react";
-import { FaXTwitter, FaWhatsapp, FaInstagram, FaX, FaTiktok, FaLinkedin } from "react-icons/fa6";
-import { Imprima, Quicksand } from "next/font/google";
-// import { useRouter } from "next/router";
+import { Compass } from "lucide-react";
+import { FaXTwitter, FaWhatsapp, FaInstagram, FaTiktok, FaLinkedin } from "react-icons/fa6";
+import { Quicksand } from "next/font/google";
+import { useStore } from "./../context/StoreContext";
 import Link from "next/link";
+import { doc, getDoc } from "firebase/firestore";
+import { db } from "../../firebase/firebase";
 
 
-// Example usage: <LiquidoHero products={products} />
-// products = [{ id, title, subtitle, image, tag }]
+
+
 const quick = Quicksand({
   subsets: ["latin"],
   weight: ["600"]
 });
 
-export default function Hero({ products }) {
+export default function Hero() {
+  const { addToCart } = useStore();
   const [drops, setDrops] = useState([]);
+  const [cartPopup, setCartPopup] = useState(null);
+  const [popupProgress, setPopupProgress] = useState(100);
   // const router = useRouter();
 
-  const defaultProducts = [
-    {
-      id: 1,
-      title: "Purified Spring Water",
-      subtitle: "Crisp. Clean. Delivered.",
-      image: "/products/nestle.png",
-      tag: "Water & Drinks",
-    },
-    {
-      id: 2,
-      title: "Gourmet Olive Oil",
-      subtitle: "Where Health Meets Flavor.",
-      image: "/products/poweroil75.png",
-      tag: "Cooking & Edibles",
-    },
-    {
-      id: 3,
-      title: "Good Morning To Clean",
-      subtitle: "Tough on stains. Kind to your skin.",
-      image: "/products/morningfresh.png",
-      tag: "Hygiene & Cleaning",
-    },
-    {
-      id: 4,
-      title: "Crafted Cold-Pressed Juice",
-      subtitle: "Taste the freshness.",
-      image: "/products/pulpyorange.png",
-      tag: "Water & Drinks",
-    },
-  ];
+const emptyHero = {
+  badge1: "",
+  badge2: "",
+  heading: "",
+  description: "",
+  point1: "",
+  point2: "",
+  point3: "",
+  slides: [],
+};
 
-  const items = products && products.length ? products : defaultProducts;
-  const [index, setIndex] = useState(0);
-  const autoplayRef = useRef(null);
+const [hero, setHero] = useState(emptyHero);
+const [heroLoaded, setHeroLoaded] = useState(false);
+const [index, setIndex] = useState(0);
 
-  useEffect(() => {
-    startAutoplay();
-    return stopAutoplay;
-  }, [index]);
+const items = hero.slides || [];
+const autoplayRef = useRef(null);
 
-  function startAutoplay() {
-    stopAutoplay();
-    autoplayRef.current = setInterval(() => {
-      setIndex((i) => (i + 1) % items.length);
-    }, 5000);
-  }
+useEffect(() => {
+  async function loadHero() {
+    try {
+      const snapshot = await getDoc(
+        doc(db, "store_info", "settings")
+      );
 
-  function stopAutoplay() {
-    if (autoplayRef.current) {
-      clearInterval(autoplayRef.current);
-      autoplayRef.current = null;
+      if (snapshot.exists()) {
+        const data = snapshot.data();
+
+        setHero({
+          ...emptyHero,
+          ...data.hero,
+          slides: data.hero?.slides || [],
+        });
+      }
+    } catch (error) {
+      console.error("Failed to load Hero information:", error);
+    } finally {
+      setHeroLoaded(true);
     }
   }
 
-  // function prev() {
-  //   setIndex((i) => (i - 1 + items.length) % items.length);
-  // }
+  loadHero();
+}, []);
 
-  // function next() {
-  //   setIndex((i) => (i + 1) % items.length);
-  // }
+function handleOrderNow(product) {
+  const rawPrice = product.price;
+
+  // Convert "₦50,000", "50,000", "₦ 50,000" etc. to 50000
+  const numericPrice = Number(
+    String(rawPrice || "")
+      .replace(/₦/g, "")
+      .replace(/,/g, "")
+      .trim()
+  );
+
+  const cartProduct = {
+    ...product,
+    id: product.id || `hero-${product.adTitle}`,
+    price: numericPrice,
+    quantity: 1,
+  };
+
+  addToCart(cartProduct);
+
+  setCartPopup({
+    id: cartProduct.id,
+    name: product.adTitle || "Product",
+    price: numericPrice,
+    image: product.image?.url || "",
+  });
+
+  setPopupProgress(100);
+}
+
+useEffect(() => {
+  if (!cartPopup) return;
+
+  const duration = 7000;
+  const intervalTime = 50;
+  const decrement = (100 * intervalTime) / duration;
+
+  const interval = setInterval(() => {
+    setPopupProgress((prev) => {
+      const next = prev - decrement;
+
+      if (next <= 0) {
+        clearInterval(interval);
+        setCartPopup(null);
+        return 0;
+      }
+
+      return next;
+    });
+  }, intervalTime);
+
+  return () => clearInterval(interval);
+}, [cartPopup]);
+
+function stopAutoplay() {
+  if (autoplayRef.current) {
+    clearInterval(autoplayRef.current);
+    autoplayRef.current = null;
+  }
+}
+
+function startAutoplay() {
+  stopAutoplay();
+
+  if (items.length <= 1) return;
+
+  autoplayRef.current = setInterval(() => {
+    setIndex((i) => (i + 1) % items.length);
+  }, 5000);
+}
+
+useEffect(() => {
+  if (!heroLoaded || items.length <= 1) {
+    stopAutoplay();
+    return;
+  }
+
+  startAutoplay();
+
+  return stopAutoplay;
+}, [heroLoaded, items.length]);
 
    const handleExploreLiquido = () => {
   // Add drop on click
@@ -144,6 +213,8 @@ export default function Hero({ products }) {
                     dragElastic={0.2}
                     onDragStart={stopAutoplay}
                     onDragEnd={(e, info) => {
+                      if (items.length <=1) return;
+
                       const swipeThreshold = 50;
 
                       if (info.offset.x < -swipeThreshold) {
@@ -154,6 +225,7 @@ export default function Hero({ products }) {
 
                       startAutoplay();
                     }}
+
                     initial={{ opacity: 0, scale: 0.95, y: 8 }}
                     animate={{ opacity: 1, scale: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.97, y: -6 }}
@@ -171,7 +243,17 @@ export default function Hero({ products }) {
                             transition={{ repeat: Infinity, duration: 8, ease: "easeInOut" }}
                             className="absolute inset-0"
                           />
-                          <img src={p.image} alt={p.title} className="w-30 h-30 object-contain z-10"/>
+                          {p.image?.url ? (
+                            <img
+                              src={p.image.url}
+                              alt={p.adTitle || "Promotional slide"}
+                              className="w-30 h-30 object-contain z-10"
+                            />
+                          ) : (
+                            <div className="w-30 h-30 flex items-center justify-center text-white/50 text-xs">
+                              No image
+                            </div>
+                          )}
                         </div>
                       </div>
 
@@ -179,26 +261,29 @@ export default function Hero({ products }) {
                       <div className="">
                         <div className="inline-flex items-center gap-2">
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-white/10 border border-white/10 text-white">
-                            {p.tag}
+                            {p.adText}
                           </span>
                         </div>
 
-                        {/* <h3 className="text-xl font-semibold text-white">{p.title}</h3> */}
-                        {/* <p className="text-white/80 mt-2 text-sm leading-tight">{p.subtitle}</p> */}
+                        <div className="mt-4 flex items-center gap-2">
 
-                        {/* Buttons */}
-                        {/* <div className="mt-4 flex gap-2">
-                          <a className="text-xs font-medium px-3 py-1.5 rounded-lg bg-white/10 border border-white/10 backdrop-blur-sm hover:scale-105 transition">
-                            View details
-                          </a>
-                          <a className="text-xs font-medium px-3 py-1.5 rounded-lg bg-white text-slate-800 hover:opacity-95 transition">
+                          <span className="px-3 py-1.5 rounded-lg bg-white text-slate-800 text-xs font-semibold">
+                            {p.price}
+                          </span>
+
+                          <button
+                            type="button"
+                            onClick={() => handleOrderNow(p)}
+                            className="text-xs font-medium px-3 py-1.5 rounded-lg bg-white/10 border border-white/10 backdrop-blur-sm text-white hover:bg-white hover:text-slate-800 transition"
+                          >
                             Order now
-                          </a>
-                        </div> */}
+                          </button>
+
+                        </div>
 
                         <div className="mt-3 flex items-center gap-1 text-xs text-white/70">
                           <span>•</span>
-                          <span>Free delivery over ₦10,000</span>
+                          <span>{p.adDiscount}</span>
                         </div>
                       </div>
                     </div>
@@ -210,9 +295,9 @@ export default function Hero({ products }) {
 
           {/* Indicators */}
           <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5 z-20">
-            {items.map((_, i) => (
+            {items.map((p, i) => (
               <button
-                key={i}
+                key={`indicator-${p.id}`}
                 onClick={() => setIndex(i)}
                 className={`w-1.5 h-1.5 rounded-full transition-transform ${i === index ? "scale-110 bg-white" : "bg-white/30"}`}
               />
@@ -236,16 +321,16 @@ export default function Hero({ products }) {
             >
               <div className="hidden md:inline-flex items-center gap-3 bg-white/10 backdrop-blur-md px-3 py-1 rounded-full shadow-sm border border-white/10">
                 <span className="text-xs uppercase tracking-wider text-white/90 font-medium">Liquido</span>
-                <span className="text-xs text-white/80">Luxury • Lifestyle</span>
+                <span className="text-xs text-white/80">{hero.badge1} • {hero.badge2}</span>
               </div>
 
               <h1 className={`${quick.className} text-2xl sm:text-3xl lg:text-5xl leading-tight font-extrabold text-[#d7e2ee] drop-shadow-lg`}>
-                Everything Liquid Delivered To You With Ease
+                {hero.heading}
                 {/* <span className="block text-xl sm:text-xl font-medium text-white/90 mt-2">Fresh drinks • Personal care • Culinary essentials</span> */}
               </h1>
 
               <p className="text-white/85 max-w-xl text-md">
-                Liquido is your number-one plug for water and drinks - fast, reliable, and delivered to your doorstep with ease.
+                {hero.description}
               </p>
 
               <div className="flex   gap-3">
@@ -293,15 +378,15 @@ export default function Hero({ products }) {
               <div className="mt-6 flex gap-4 text-sm text-white/80">
                 <div className="inline-flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-white/80" />
-                  <span className="text-sm md:text-md">Same‑day Delivery</span>
+                  <span className="text-sm md:text-md">{hero.point1}</span>
                 </div>
                 <div className="inline-flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-white/60" />
-                  <span className="text-sm md:text-md">Bulk Delivery</span>
+                  <span className="text-sm md:text-md">{hero.point2}</span>
                 </div>
                 <div className="inline-flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-white/60" />
-                  <span className="text-sm md:text-md">Scheduled Delivery</span>
+                  <span className="text-sm md:text-md">{hero.point3}</span>
                 </div>
               </div>
             </motion.div>
@@ -333,27 +418,38 @@ export default function Hero({ products }) {
                                   className="absolute inset-0"
                                 />
 
-                                <img src={p.image} alt={p.title} className="w-70 h-60 object-contain z-10" />
+                                {p.image?.url ? (
+                                  <img
+                                    src={p.image.url}
+                                    alt={p.adTitle || "Promotional slide"}
+                                    className="w-70 h-60 object-contain z-10"
+                                  />
+                                ) : (
+                                  <div className="w-70 h-60 flex items-center justify-center text-white/50">
+                                    No image
+                                  </div>
+                                )}
                               </div>
                             </div>
 
                             <div className="pt-6 sm:pt-0">
                               <div className="inline-flex items-center gap-3 mb-3">
-                                <span className="px-3 py-1 rounded-full text-xs font-medium bg-white/10 border border-white/10 text-white">{p.tag}</span>
+                                <span className="px-3 py-1 rounded-full text-xs font-medium bg-white/10 border border-white/10 text-white">{p.price}</span>
                               </div>
-                              <h3 className="text-2xl font-bold text-white">{p.title}</h3>
-                              <p className="text-white/85 mt-3">{p.subtitle}</p>
+                              <h3 className="text-2xl font-bold text-white">{p.adTitle}</h3>
+                              <p className="text-white/85 mt-3">{p.adText}</p>
 
                               <div className="mt-6 flex gap-3">
-                                <Link 
-                                  href="/liquidostores"               
+                                <button
+                                  type="button"
+                                  onClick={() => handleOrderNow(p)}              
                                   className="text-sm font-medium px-4 py-2 rounded-xl bg-gray-200 hover:bg-white text-slate-800 hover:opacity-95 transition">Order now
-                                </Link>
+                                </button>
                               </div>
 
                               <div className="mt-5 flex items-center gap-2 text-sm text-white/70">
                                 <span>•</span>
-                                <span>Free delivery over ₦10,000</span>
+                                <span>{p.adDiscount}</span>
                               </div>
                             </div>
                           </div>
@@ -384,10 +480,20 @@ export default function Hero({ products }) {
                   className={`min-w-[140px] flex-shrink-0 p-3 rounded-xl border border-white/8 backdrop-blur-sm bg-white/4 hover:scale-105 transition ${i === index ? "ring-2 ring-white/20" : ""}`}
                 >
                   <div className="flex items-center gap-3">
-                    <img src={p.image} alt={p.title} className="w-12 h-12 object-contain" />
+                    {p.image?.url ? (
+                      <img
+                        src={p.image.url}
+                        alt={p.adTitle || "Promotional slide"}
+                        className="w-12 h-12 object-contain"
+                      />
+                    ) : (
+                      <div className="w-12 h-12 flex items-center justify-center text-white/50">
+                        No image
+                      </div>
+                    )}
                     <div className="text-left">
-                      <div className="text-sm font-semibold text-white">{p.title}</div>
-                      <div className="text-xs text-white/70">{p.tag}</div>
+                      <div className="text-sm font-semibold text-white">{p.adTitle}</div>
+                      <div className="text-xs text-white/70">{p.adText}</div>
                     </div>
                   </div>
                 </button>
@@ -396,6 +502,98 @@ export default function Hero({ products }) {
           </div>
         </div>
       </div>
+
+      {/* ========ADD TO CART POPUP======= */}
+
+      <AnimatePresence>
+        {cartPopup && (
+          <motion.div
+            initial={{ opacity: 0, y: 40, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 30, scale: 0.95 }}
+            transition={{ duration: 0.25 }}
+            className="fixed bottom-5 left-1/2 z-[100] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 overflow-hidden rounded-2xl bg-white shadow-2xl border border-gray-200"
+          >
+
+            <div className="p-4">
+
+              <div className="flex items-center gap-3">
+
+                {/* Product Image */}
+
+                {cartPopup.image ? (
+                  <img
+                    src={cartPopup.image}
+                    alt={cartPopup.name}
+                    className="h-14 w-14 rounded-xl object-contain border bg-gray-50"
+                  />
+                ) : (
+                  <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-gray-100 text-xs text-gray-400">
+                    No image
+                  </div>
+                )}
+
+                {/* Product Information */}
+
+                <div className="min-w-0 flex-1">
+
+                  <p className="text-xs text-gray-500">
+                    Added to cart
+                  </p>
+
+                  <h4 className="truncate text-sm font-semibold text-[#1C4672]">
+                    {cartPopup.name}
+                  </h4>
+
+                  <p className="mt-1 text-sm font-medium text-gray-700">
+                    ₦{Number(cartPopup.price).toLocaleString()}
+                  </p>
+
+                </div>
+
+              </div>
+
+              {/* Buttons */}
+
+              <div className="mt-4 grid grid-cols-2 gap-2">
+
+                <button
+                  type="button"
+                  onClick={() => setCartPopup(null)}
+                  className="rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
+                >
+                  Continue Shopping
+                </button>
+
+                <Link
+                  href="/liquidostores"
+                  onClick={() => setCartPopup(null)}
+                  className="rounded-xl bg-[#1C4672] px-4 py-2.5 text-center text-sm font-medium text-white transition hover:bg-[#4C86C4]"
+                >
+                  Go to Cart
+                </Link>
+
+              </div>
+
+            </div>
+
+            {/* Progress Bar */}
+
+            <div className="h-1 w-full bg-gray-100">
+
+              <motion.div
+                className="h-full bg-[#1C4672]"
+                style={{
+                  width: `${popupProgress}%`,
+                }}
+              />
+
+            </div>
+
+          </motion.div>
+        )}
+      </AnimatePresence>
+
     </section>
   );
 }

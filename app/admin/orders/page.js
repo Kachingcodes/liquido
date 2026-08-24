@@ -1,614 +1,1262 @@
 "use client";
+
 import React, { useEffect, useMemo, useState } from "react";
-import { collection, query, orderBy,
-  onSnapshot, updateDoc, doc, runTransaction,
-  deleteDoc, } from "firebase/firestore";
-import { db } from "../../../firebase/firebase"; // adjust path if necessary
+import {
+  collection,
+  query,
+  orderBy,
+  onSnapshot,
+  updateDoc,
+  doc,
+  runTransaction,
+  deleteDoc,
+} from "firebase/firestore";
+import { db } from "../../../firebase/firebase";
+
+import {
+  Search,
+  X,
+  MoreVertical,
+  Package,
+  CreditCard,
+  ShoppingBag,
+  MapPin,
+  CalendarDays,
+  Truck,
+  User,
+  Trash2,
+  CheckCircle2,
+  Circle,
+  ChevronRight,
+} from "lucide-react";
+
 import { motion, AnimatePresence } from "framer-motion";
 import { Quicksand } from "next/font/google";
-import { Search, CheckCircle, XCircle, MoreVertical, X } from "lucide-react";
 import DeleteOrderModal from "./DeleteOrderModal";
 import toast, { Toaster } from "react-hot-toast";
 
-
-
-
 const quick = Quicksand({
   subsets: ["latin"],
-  weight: ["700"],
+  weight: ["600", "700"],
 });
 
-const formatDate = (fDate) => {
-  if (!fDate) return "Unknown date";
-  if (fDate.seconds) return new Date(fDate.seconds * 1000).toLocaleString();
-  return new Date(fDate).toLocaleString();
+/* =========================================================
+   HELPERS
+========================================================= */
+
+const formatDate = (value) => {
+  if (!value) return "Unknown date";
+
+  if (value?.seconds) {
+    return new Date(value.seconds * 1000).toLocaleString();
+  }
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Unknown date";
+  }
+
+  return date.toLocaleString();
 };
 
+const formatMoney = (value) => {
+  return `₦${Number(value || 0).toLocaleString()}`;
+};
+
+/* =========================================================
+   PAGE
+========================================================= */
+
 export default function AdminOrdersPage() {
-  // data
+  /* =======================================================
+     DATA
+  ======================================================= */
+
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // UI controls
+  /* =======================================================
+     FILTERS / SEARCH
+  ======================================================= */
+
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("all"); // all | paid | unpaid
-  const [sortOrder, setSortOrder] = useState("desc"); // desc | asc
-  const [expandedId, setExpandedId] = useState(null); // expand order details
+  const [filter, setFilter] = useState("all");
+  const [sortOrder, setSortOrder] = useState("desc");
+
+  /* =======================================================
+     DRAWER
+  ======================================================= */
+
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  /* =======================================================
+     DELETE
+  ======================================================= */
+
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [orderToDelete, setOrderToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
+  /* =======================================================
+     FIRESTORE LISTENER
+  ======================================================= */
 
-
-  // subscribe to firestore orders (real-time)
   useEffect(() => {
-    const q = query(collection(db, "storesorders"), orderBy("date", "desc"));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      setOrders
-      (snapshot.docs.map((d) => ({ 
-        firestoreId: d.id, 
-        ...d.data(),
-       }))
-      );
-      setLoading(false);
-    });
+    const q = query(
+      collection(db, "storesorders"),
+      orderBy("date", "desc")
+    );
+
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const list = snapshot.docs.map((item) => ({
+          firestoreId: item.id,
+          ...item.data(),
+        }));
+
+        setOrders(list);
+        setLoading(false);
+      },
+      (error) => {
+        console.error("Failed to load orders:", error);
+        toast.error("Failed to load orders.");
+        setLoading(false);
+      }
+    );
+
     return () => unsubscribe();
   }, []);
 
-  // optimistic local update helper
-  const updateLocalOrderField = (firestoreId, field, value) => {
-  setOrders((prev) =>
-    prev.map((o) =>
-      o.firestoreId === firestoreId
-        ? { ...o, [field]: value }
-        : o
-    )
-  );
-};
+  /* =======================================================
+     LOCAL UPDATE
+  ======================================================= */
 
-  // persist clientName on blur
-  const handleClientNameBlur = async (firestoreId, value) => {
-  try {
-    await updateDoc(
-      doc(db, "storesorders", firestoreId),
-      {
-        clientName: value,
-      }
+  const updateLocalOrderField = (
+    firestoreId,
+    field,
+    value
+  ) => {
+    setOrders((prev) =>
+      prev.map((order) =>
+        order.firestoreId === firestoreId
+          ? {
+              ...order,
+              [field]: value,
+            }
+          : order
+      )
     );
-  } catch (err) {
-    console.error(err);
-  }
-};
+  };
 
-const reduceProductStock = async (order) => {
-  await runTransaction(db, async (transaction) => {
-    for (const item of order.items) {
-      const productRef = doc(db, "products", item.productId);
+  /* =======================================================
+     CLIENT NAME
+  ======================================================= */
 
-      const productSnap = await transaction.get(productRef);
+  const handleClientNameBlur = async (
+    firestoreId,
+    value
+  ) => {
+    try {
+      await updateDoc(
+        doc(db, "storesorders", firestoreId),
+        {
+          clientName: value,
+        }
+      );
 
-      if (!productSnap.exists()) {
-        throw new Error(`Product not found: ${item.productId}`);
-      }
+      toast.success("Customer name updated.");
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to update customer name.");
+    }
+  };
 
-      const product = productSnap.data();
+  /* =======================================================
+     REDUCE STOCK
+  ======================================================= */
 
-      const updatedVariants = (product.variants || []).map((variant) => {
-        const sameVolume = variant.volume === item.volume;
-        const samePack =
-          (variant.packSize || null) === (item.packSize || null);
+  const reduceProductStock = async (order) => {
+    await runTransaction(db, async (transaction) => {
+      for (const item of order.items || []) {
+        const productRef = doc(
+          db,
+          "products",
+          item.productId
+        );
 
-        if (sameVolume && samePack) {
-          const currentStock = Number(variant.stock);
+        const productSnap =
+          await transaction.get(productRef);
 
-          if (currentStock < item.qty) {
-            throw new Error(
-              `${product.name} does not have enough stock.`
-            );
-          }
-
-          return {
-            ...variant,
-            stock: currentStock - item.qty,
-          };
+        if (!productSnap.exists()) {
+          throw new Error(
+            `Product not found: ${item.productId}`
+          );
         }
 
-        return variant;
-      });
+        const product = productSnap.data();
 
-      transaction.update(productRef, {
-        variants: updatedVariants,
-      });
-    }
-  });
-};
+        const updatedVariants = (
+          product.variants || []
+        ).map((variant) => {
+          const sameVolume =
+            variant.volume === item.volume;
 
-  // change payment status
-  const handlePaymentStatusChange = async (firestoreId, isPaid) => {
-  try {
+          const samePack =
+            (variant.packSize || null) ===
+            (item.packSize || null);
+
+          if (sameVolume && samePack) {
+            const currentStock = Number(
+              variant.stock || 0
+            );
+
+            if (currentStock < Number(item.qty || 0)) {
+              throw new Error(
+                `${product.name} does not have enough stock.`
+              );
+            }
+
+            return {
+              ...variant,
+              stock:
+                currentStock - Number(item.qty || 0),
+            };
+          }
+
+          return variant;
+        });
+
+        transaction.update(productRef, {
+          variants: updatedVariants,
+        });
+      }
+    });
+  };
+
+  /* =======================================================
+     PAYMENT STATUS
+  ======================================================= */
+
+  const handlePaymentStatusChange = async (
+    firestoreId,
+    isPaid
+  ) => {
     const order = orders.find(
-      (o) => o.firestoreId === firestoreId
+      (item) => item.firestoreId === firestoreId
     );
 
     if (!order) return;
 
-    // Only reduce stock the first time an order becomes paid
-    if (
-      isPaid &&
-      !order.paymentStatus &&
-      !order.inventoryUpdated
-    ) {
-      await reduceProductStock(order);
+    const previousPaymentStatus =
+      order.paymentStatus === true;
+
+    const previousInventoryUpdated =
+      order.inventoryUpdated === true;
+
+    try {
+      /*
+       * Only reduce stock the first time an order
+       * becomes paid.
+       */
+      if (
+        isPaid &&
+        !previousPaymentStatus &&
+        !previousInventoryUpdated
+      ) {
+        await reduceProductStock(order);
+      }
+
+      await updateDoc(
+        doc(db, "storesorders", firestoreId),
+        {
+          paymentStatus: isPaid,
+          inventoryUpdated:
+            isPaid || previousInventoryUpdated,
+        }
+      );
+
+      updateLocalOrderField(
+        firestoreId,
+        "paymentStatus",
+        isPaid
+      );
+
+      if (selectedOrder?.firestoreId === firestoreId) {
+        setSelectedOrder((prev) =>
+          prev
+            ? {
+                ...prev,
+                paymentStatus: isPaid,
+                inventoryUpdated:
+                  isPaid || previousInventoryUpdated,
+              }
+            : prev
+        );
+      }
+
+      toast.success(
+        isPaid
+          ? "Order marked as paid."
+          : "Order marked as unpaid."
+      );
+    } catch (error) {
+      console.error(error);
+
+      /*
+       * Restore the previous state if something fails.
+       */
+      updateLocalOrderField(
+        firestoreId,
+        "paymentStatus",
+        previousPaymentStatus
+      );
+
+      if (selectedOrder?.firestoreId === firestoreId) {
+        setSelectedOrder((prev) =>
+          prev
+            ? {
+                ...prev,
+                paymentStatus: previousPaymentStatus,
+              }
+            : prev
+        );
+      }
+
+      toast.error(
+        error.message || "Failed to update payment status."
+      );
+    }
+  };
+
+  /* =======================================================
+     DELETE ORDER
+  ======================================================= */
+
+  const handleDeleteOrder = async () => {
+    if (!orderToDelete) return;
+
+    try {
+      setDeleting(true);
+
+      await deleteDoc(
+        doc(
+          db,
+          "storesorders",
+          orderToDelete.firestoreId
+        )
+      );
+
+      toast.success("Order deleted successfully.");
+
+      setDeleteModalOpen(false);
+      setOrderToDelete(null);
+      setSelectedOrder(null);
+      setDrawerOpen(false);
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to delete order.");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  /* =======================================================
+     OPEN ORDER
+  ======================================================= */
+
+  const openOrder = (order) => {
+    setSelectedOrder(order);
+    setDrawerOpen(true);
+  };
+
+  /* =======================================================
+     SEARCH + FILTER + SORT
+  ======================================================= */
+
+  const processedOrders = useMemo(() => {
+    const searchQuery = search
+      .trim()
+      .toLowerCase();
+
+    let filtered = [...orders];
+
+    /*
+     * Payment filter
+     */
+    if (filter === "paid") {
+      filtered = filtered.filter(
+        (order) => order.paymentStatus === true
+      );
     }
 
-    await updateDoc(
-      doc(db, "storesorders", firestoreId),
-      {
-        paymentStatus: isPaid,
-        inventoryUpdated:
-          isPaid || order.inventoryUpdated,
-      }
-    );
-  } catch (err) {
-    console.error(err);
-    toast.error(err.message || "Failed to update order.");
-  }
-};
+    if (filter === "unpaid") {
+      filtered = filtered.filter(
+        (order) => order.paymentStatus !== true
+      );
+    }
 
-const handleDeleteOrder = async () => {
-  if (!orderToDelete) return;
+    /*
+     * Search
+     */
+    if (searchQuery) {
+      filtered = filtered.filter((order) => {
+        const orderId = (
+          order.id ||
+          order.firestoreId ||
+          ""
+        )
+          .toString()
+          .toLowerCase();
 
-  try {
-    setDeleting(true);
+        const customer = (
+          order.clientName ||
+          ""
+        ).toLowerCase();
 
-    await deleteDoc(
-      doc(db, "storesorders", orderToDelete.firestoreId)
-    );
+        const location = (
+          order.location ||
+          ""
+        ).toLowerCase();
 
-    toast.success("Order deleted successfully.");
+        const payment = (
+          order.paymentStatus === true
+            ? "paid"
+            : "unpaid"
+        ).toLowerCase();
 
-    setDeleteModalOpen(false);
-    setOrderToDelete(null);
-    setSelectedOrder(null);
-    setDrawerOpen(false);
+        const items =
+          Array.isArray(order.items)
+            ? order.items
+                .map((item) => item.name || "")
+                .join(" ")
+                .toLowerCase()
+            : "";
 
-  } catch (err) {
-    console.error(err);
-    toast.error("Failed to delete order.");
-  } finally {
-    setDeleting(false);
-  }
-};
-
-
-  // search + filter + sort
-  const processedOrders = useMemo(() => {
-    const q = search.trim().toLowerCase();
-
-    let filtered = orders.filter((o) => {
-      const status = o.paymentStatus === true;
-
-      if (filter === "paid" && !status) return false;
-      if (filter === "unpaid" && status) return false;
-      return true;
-    });
-
-    if (q) {
-      filtered = filtered.filter((o) => {
-        const inId = (o.id || "").toLowerCase().includes(q);
-        const inClient = (o.clientName || "").toLowerCase().includes(q);
-        const inLocation = (o.location || "").toLowerCase().includes(q);
-        const inPayment = ((o.paymentStatus || o.paid || "") + "").toLowerCase().includes(q);
-        const inItems =
-          Array.isArray(o.items) && o.items.some((it) => (it.name || "").toLowerCase().includes(q));
-
-        return inId || inClient || inLocation || inPayment || inItems;
+        return (
+          orderId.includes(searchQuery) ||
+          customer.includes(searchQuery) ||
+          location.includes(searchQuery) ||
+          payment.includes(searchQuery) ||
+          items.includes(searchQuery)
+        );
       });
     }
 
-    // sort by date
+    /*
+     * Sort
+     */
     filtered.sort((a, b) => {
-      const da = a.date?.seconds ? a.date.seconds * 1000 : new Date(a.date || 0).getTime();
-      const dbt = b.date?.seconds ? b.date.seconds * 1000 : new Date(b.date || 0).getTime();
-      return sortOrder === "desc" ? dbt - da : da - dbt;
+      const dateA = a.date?.seconds
+        ? a.date.seconds * 1000
+        : new Date(a.date || 0).getTime();
+
+      const dateB = b.date?.seconds
+        ? b.date.seconds * 1000
+        : new Date(b.date || 0).getTime();
+
+      return sortOrder === "desc"
+        ? dateB - dateA
+        : dateA - dateB;
     });
 
     return filtered;
   }, [orders, search, filter, sortOrder]);
 
+  /* =======================================================
+     SUMMARY
+  ======================================================= */
+
+  const totalOrders = orders.length;
+
+  const paidOrders = orders.filter(
+    (order) => order.paymentStatus === true
+  ).length;
+
+  const unpaidOrders =
+    totalOrders - paidOrders;
+
+  const totalRevenue = orders
+    .filter(
+      (order) => order.paymentStatus === true
+    )
+    .reduce(
+      (sum, order) =>
+        sum + Number(order.total || 0),
+      0
+    );
+
+  /* =======================================================
+     LOADING
+  ======================================================= */
+
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <p className="text-gray-500">Loading orders...</p>
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-10 h-10 border-4 border-gray-200 border-t-[#1C4672] rounded-full animate-spin mx-auto mb-4" />
+
+          <p className="text-gray-500 text-sm">
+            Loading orders...
+          </p>
+        </div>
       </div>
     );
   }
 
-  if (orders.length === 0) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center p-4">
-        <h1 className={`${quick.className} text-3xl mb-4`}>All Orders</h1>
-        <p className="text-gray-500">No orders have been placed yet.</p>
-      </div>
-    );
-  }
+  /* =======================================================
+     UI
+  ======================================================= */
 
   return (
     <div className="min-h-screen bg-gray-50">
-
-  {/* ================= HEADER ================= */}
- <Toaster
+      <Toaster
         position="top-right"
         reverseOrder={false}
       />
-  <div className="bg-white border-b sticky top-0 z-20">
-    <div className="max-w-7xl mx-auto px-4 md:px-6 py-4 md:py-5">
 
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      {/* ===================================================
+          HEADER
+      =================================================== */}
 
-        <div>
-          <h1 className={`${quick.className} text-2xl md:text-3xl text-[#1C4672]`}>
-            Orders Management
-          </h1>
+      <div className="bg-white border-b">
+        <div className="max-w-7xl mx-auto px-4 md:px-6 py-6">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
 
-          <p className="text-gray-500 mt-1 text-sm md:text-base">
-            View and manage all customer orders.
-          </p>
-        </div>
+            <div>
+              <p className="text-xs uppercase tracking-[0.18em] font-bold text-[#4C86C4] mb-2">
+                Store Management
+              </p>
 
-        <div className="grid grid-cols-2 gap-3 w-full md:w-auto">
+              <h1
+                className={`${quick.className} text-2xl md:text-3xl font-bold text-[#1C4672]`}
+              >
+                Orders
+              </h1>
 
-          <div className="bg-white border rounded-xl px-4 py-3 shadow-sm text-center">
-            <p className="text-xs uppercase text-gray-500">
-              Orders
-            </p>
+              <p className="text-gray-500 text-sm md:text-base mt-1">
+                View, manage and track customer orders.
+              </p>
+            </div>
 
-            <h2 className="text-xl md:text-2xl font-bold text-[#1C4672]">
-              {processedOrders.length}
-            </h2>
-          </div>
+            {/* SUMMARY CARDS */}
 
-          <div className="bg-white border rounded-xl px-4 py-3 shadow-sm text-center">
-            <p className="text-xs uppercase text-gray-500">
-              Revenue
-            </p>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 w-full lg:w-auto">
 
-            <h2 className="text-lg md:text-xl font-bold text-green-600">
-              ₦
-              {processedOrders
-                .reduce((sum, o) => sum + Number(o.total || 0), 0)
-                .toLocaleString()}
-            </h2>
-          </div>
+              <div className="bg-gray-50 border rounded-2xl px-4 py-3 min-w-[120px]">
+                <div className="flex items-center gap-2 text-gray-400">
+                  <ShoppingBag size={15} />
 
-        </div>
-
-      </div>
-
-    </div>
-  </div>
-
-  {/* ================= SEARCH ================= */}
-
-  <div className="max-w-7xl mx-auto px-4 md:px-6 mt-5 md:mt-6">
-
-    <div className="bg-white rounded-2xl border shadow-sm p-4 md:p-5">
-
-      <div className="flex flex-col md:flex-row gap-3">
-
-        <div className="relative flex-1">
-
-          <Search
-            size={18}
-            className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
-          />
-
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search Order ID, customer..."
-            className="w-full h-12 rounded-xl border pl-11 pr-4 outline-none focus:ring-2 focus:ring-[#1C4672]"
-          />
-
-        </div>
-
-        <select
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          className="h-12 rounded-xl border px-4 md:w-44"
-        >
-          <option value="all">All Orders</option>
-          <option value="paid">Paid</option>
-          <option value="unpaid">Unpaid</option>
-        </select>
-
-        <select
-          value={sortOrder}
-          onChange={(e) => setSortOrder(e.target.value)}
-          className="h-12 rounded-xl border px-4 md:w-40"
-        >
-          <option value="desc">Newest</option>
-          <option value="asc">Oldest</option>
-        </select>
-
-      </div>
-
-    </div>
-
-    {/* ================= MOBILE CARDS ================= */}
-
-    <div className="md:hidden mt-6 space-y-4">
-
-      <AnimatePresence>
-
-        {processedOrders.map((order) => {
-
-          const paymentStatus = order.paymentStatus === true;
-
-          return (
-
-            <motion.div
-              key={order.id}
-              initial={{ opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              className="bg-white rounded-2xl border shadow-sm p-5"
-            >
-
-              <div className="flex justify-between items-start">
-
-                <div>
-
-                  <h2 className="font-bold text-lg">
-                    #{order.id}
-                  </h2>
-
-                  <p className="text-sm text-gray-500">
-                    {formatDate(order.date)}
-                  </p>
-
-                </div>
-
-                <span
-                  className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                    paymentStatus
-                      ? "bg-green-100 text-green-700"
-                      : "bg-red-100 text-red-700"
-                  }`}
-                >
-                  {paymentStatus ? "PAID" : "UNPAID"}
-                </span>
-
-              </div>
-
-              <div className="mt-4 space-y-2 text-sm">
-
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Customer</span>
-                  <span>{order.clientName || "Not Assigned"}</span>
-                </div>
-
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Location</span>
-                  <span>{order.location}</span>
-                </div>
-
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Total</span>
-                  <span className="font-semibold">
-                    ₦{Number(order.total).toLocaleString()}
+                  <span className="text-[11px] uppercase font-semibold">
+                    Orders
                   </span>
                 </div>
 
+                <p className="text-xl font-bold text-[#1C4672] mt-1">
+                  {totalOrders}
+                </p>
               </div>
 
-              <button
-                onClick={() => {
-                  setSelectedOrder(order);
-                  setDrawerOpen(true);
-                }}
-                className="mt-5 w-full h-11 rounded-xl bg-[#1C4672] text-white font-semibold hover:bg-[#16395d]"
-              >
-                View Order
-              </button>
+              <div className="bg-green-50 border border-green-100 rounded-2xl px-4 py-3 min-w-[120px]">
+                <div className="flex items-center gap-2 text-green-600">
+                  <CheckCircle2 size={15} />
 
-            </motion.div>
+                  <span className="text-[11px] uppercase font-semibold">
+                    Paid
+                  </span>
+                </div>
 
-          );
+                <p className="text-xl font-bold text-green-700 mt-1">
+                  {paidOrders}
+                </p>
+              </div>
 
-        })}
+              <div className="bg-red-50 border border-red-100 rounded-2xl px-4 py-3 min-w-[120px]">
+                <div className="flex items-center gap-2 text-red-500">
+                  <Circle size={15} />
 
-      </AnimatePresence>
+                  <span className="text-[11px] uppercase font-semibold">
+                    Unpaid
+                  </span>
+                </div>
 
-    </div>
+                <p className="text-xl font-bold text-red-600 mt-1">
+                  {unpaidOrders}
+                </p>
+              </div>
 
-    {/* ================= DESKTOP TABLE ================= */}
+              <div className="bg-blue-50 border border-blue-100 rounded-2xl px-4 py-3 min-w-[150px]">
+                <div className="flex items-center gap-2 text-[#1C4672]">
+                  <CreditCard size={15} />
 
-    <div className="hidden md:block bg-white rounded-2xl shadow border border-gray-100 mt-6 overflow-hidden">
+                  <span className="text-[11px] uppercase font-semibold">
+                    Revenue
+                  </span>
+                </div>
 
-      <div className="overflow-x-auto">
+                <p className="text-lg font-bold text-[#1C4672] mt-1">
+                  {formatMoney(totalRevenue)}
+                </p>
+              </div>
 
-        <table className="w-full min-w-[900px]">
+            </div>
+          </div>
+        </div>
+      </div>
 
-          <thead className="bg-gray-50 border-b">
+      {/* ===================================================
+          MAIN
+      =================================================== */}
 
-            <tr>
+      <div className="max-w-7xl mx-auto px-4 md:px-6 py-5">
 
-              <th className="px-6 py-4 text-left font-semibold">
-                Order ID
-              </th>
+        {/* =================================================
+            FILTER BAR
+        ================================================= */}
 
-              <th className="px-6 py-4 text-left font-semibold">
-                Date
-              </th>
+        <div className="bg-white border rounded-2xl shadow-sm p-4 mb-5">
 
-              <th className="px-6 py-4 text-left font-semibold">
-                Customer
-              </th>
+          <div className="flex flex-col lg:flex-row gap-3">
 
-              <th className="px-6 py-4 text-left font-semibold">
-                Location
-              </th>
+            {/* SEARCH */}
 
-              <th className="px-6 py-4 text-left font-semibold">
-                Total
-              </th>
+            <div className="relative flex-1">
 
-              <th className="px-6 py-4 text-left font-semibold">
-                Payment
-              </th>
+              <Search
+                size={18}
+                className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+              />
 
-              <th className="px-6 py-4 text-right"></th>
+              <input
+                value={search}
+                onChange={(e) =>
+                  setSearch(e.target.value)
+                }
+                placeholder="Search customer, order ID, location or product..."
+                className="w-full h-12 rounded-xl border border-gray-200 bg-gray-50 pl-11 pr-4 outline-none text-sm focus:bg-white focus:border-[#4C86C4] focus:ring-2 focus:ring-[#8FC0F4]/20 transition"
+              />
 
-            </tr>
+            </div>
 
-          </thead>
+            {/* FILTER */}
 
-          <tbody>
+            <select
+              value={filter}
+              onChange={(e) =>
+                setFilter(e.target.value)
+              }
+              className="h-12 rounded-xl border border-gray-200 bg-gray-50 px-4 text-sm outline-none focus:border-[#4C86C4] lg:w-44"
+            >
+              <option value="all">
+                All Orders
+              </option>
 
-            <AnimatePresence>
+              <option value="paid">
+                Paid Orders
+              </option>
 
-              {processedOrders.map((order) => {
+              <option value="unpaid">
+                Unpaid Orders
+              </option>
+            </select>
 
-                const paymentStatus = order.paymentStatus === true;
+            {/* SORT */}
 
-                return (
+            <select
+              value={sortOrder}
+              onChange={(e) =>
+                setSortOrder(e.target.value)
+              }
+              className="h-12 rounded-xl border border-gray-200 bg-gray-50 px-4 text-sm outline-none focus:border-[#4C86C4] lg:w-40"
+            >
+              <option value="desc">
+                Newest First
+              </option>
 
-                  <motion.tr
-                    key={order.id}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    className="border-b hover:bg-gray-50"
-                  >
+              <option value="asc">
+                Oldest First
+              </option>
+            </select>
 
-                    <td className="px-6 py-5 font-semibold">
-                      #{order.id}
-                    </td>
+          </div>
 
-                    <td className="px-6 py-5">
-                      {formatDate(order.date)}
-                    </td>
+          {/* RESULT COUNT */}
 
-                    <td className="px-6 py-5">
-                      {order.clientName || "Not Assigned"}
-                    </td>
+          <div className="mt-3 text-xs text-gray-400">
+            Showing{" "}
+            <span className="font-semibold text-gray-600">
+              {processedOrders.length}
+            </span>{" "}
+            of{" "}
+            <span className="font-semibold text-gray-600">
+              {orders.length}
+            </span>{" "}
+            orders
+          </div>
+        </div>
 
-                    <td className="px-6 py-5">
-                      {order.location}
-                    </td>
+        {/* =================================================
+            MOBILE
+        ================================================= */}
 
-                    <td className="px-6 py-5 font-semibold">
-                      ₦{Number(order.total).toLocaleString()}
-                    </td>
+        <div className="md:hidden space-y-4">
 
-                    <td className="px-6 py-5">
+          {processedOrders.length === 0 && (
+            <div className="bg-white border rounded-2xl p-10 text-center">
+              <Package
+                size={38}
+                className="mx-auto text-gray-300 mb-3"
+              />
+
+              <h3 className="font-semibold text-gray-700">
+                No orders found
+              </h3>
+
+              <p className="text-sm text-gray-400 mt-1">
+                Try changing your search or filter.
+              </p>
+            </div>
+          )}
+
+          <AnimatePresence>
+            {processedOrders.map((order) => {
+              const paid =
+                order.paymentStatus === true;
+
+              return (
+                <motion.div
+                  key={order.firestoreId}
+                  initial={{
+                    opacity: 0,
+                    y: 12,
+                  }}
+                  animate={{
+                    opacity: 1,
+                    y: 0,
+                  }}
+                  exit={{
+                    opacity: 0,
+                    y: -8,
+                  }}
+                  className="bg-white border rounded-2xl shadow-sm overflow-hidden"
+                >
+
+                  {/* CARD HEADER */}
+
+                  <div className="p-5 border-b">
+
+                    <div className="flex items-start justify-between gap-3">
+
+                      <div>
+                        <p className="text-[11px] text-gray-400 uppercase font-semibold tracking-wide">
+                          Order
+                        </p>
+
+                        <h2 className="font-bold text-lg text-[#1C4672]">
+                          #
+                          {order.id ||
+                            order.firestoreId.slice(
+                              0,
+                              8
+                            )}
+                        </h2>
+
+                        <p className="text-xs text-gray-400 mt-1">
+                          {formatDate(order.date)}
+                        </p>
+                      </div>
 
                       <span
-                        className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                          paymentStatus
+                        className={`px-3 py-1.5 rounded-full text-[11px] font-bold ${
+                          paid
                             ? "bg-green-100 text-green-700"
                             : "bg-red-100 text-red-700"
                         }`}
                       >
-                        {paymentStatus ? "PAID" : "UNPAID"}
+                        {paid
+                          ? "PAID"
+                          : "UNPAID"}
                       </span>
 
+                    </div>
+
+                  </div>
+
+                  {/* CARD BODY */}
+
+                  <div className="p-5 space-y-3">
+
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-blue-50 flex items-center justify-center text-[#1C4672]">
+                        <User size={17} />
+                      </div>
+
+                      <div>
+                        <p className="text-[11px] text-gray-400">
+                          Customer
+                        </p>
+
+                        <p className="text-sm font-semibold">
+                          {order.clientName ||
+                            "Not Assigned"}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-blue-50 flex items-center justify-center text-[#1C4672]">
+                        <MapPin size={17} />
+                      </div>
+
+                      <div className="min-w-0">
+                        <p className="text-[11px] text-gray-400">
+                          Location
+                        </p>
+
+                        <p className="text-sm font-medium truncate">
+                          {order.location ||
+                            "Not provided"}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-blue-50 flex items-center justify-center text-[#1C4672]">
+                        <ShoppingBag size={17} />
+                      </div>
+
+                      <div>
+                        <p className="text-[11px] text-gray-400">
+                          Items
+                        </p>
+
+                        <p className="text-sm font-medium">
+                          {order.items?.length || 0}{" "}
+                          item
+                          {order.items?.length ===
+                          1
+                            ? ""
+                            : "s"}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="pt-3 border-t flex items-center justify-between">
+
+                      <span className="text-sm text-gray-500">
+                        Order Total
+                      </span>
+
+                      <span className="text-lg font-bold text-[#1C4672]">
+                        {formatMoney(
+                          order.total
+                        )}
+                      </span>
+
+                    </div>
+
+                  </div>
+
+                  {/* CARD ACTION */}
+
+                  <div className="px-5 pb-5">
+
+                    <button
+                      onClick={() =>
+                        openOrder(order)
+                      }
+                      className="w-full h-11 rounded-xl bg-[#1C4672] hover:bg-[#16395d] text-white text-sm font-semibold flex items-center justify-center gap-2 transition"
+                    >
+                      View Order
+
+                      <ChevronRight size={17} />
+                    </button>
+
+                  </div>
+
+                </motion.div>
+              );
+            })}
+          </AnimatePresence>
+        </div>
+
+        {/* =================================================
+            DESKTOP TABLE
+        ================================================= */}
+
+        <div className="hidden md:block bg-white border rounded-2xl shadow-sm overflow-hidden">
+
+          <div className="overflow-x-auto">
+
+            <table className="w-full">
+
+              <thead className="bg-gray-50 border-b">
+
+                <tr>
+
+                  <th className="px-6 py-4 text-left text-xs uppercase tracking-wide text-gray-500 font-bold">
+                    Order
+                  </th>
+
+                  <th className="px-6 py-4 text-left text-xs uppercase tracking-wide text-gray-500 font-bold">
+                    Customer
+                  </th>
+
+                  <th className="px-6 py-4 text-left text-xs uppercase tracking-wide text-gray-500 font-bold">
+                    Date
+                  </th>
+
+                  <th className="px-6 py-4 text-left text-xs uppercase tracking-wide text-gray-500 font-bold">
+                    Location
+                  </th>
+
+                  <th className="px-6 py-4 text-left text-xs uppercase tracking-wide text-gray-500 font-bold">
+                    Total
+                  </th>
+
+                  <th className="px-6 py-4 text-left text-xs uppercase tracking-wide text-gray-500 font-bold">
+                    Payment
+                  </th>
+
+                  <th className="px-6 py-4 text-right"></th>
+
+                </tr>
+
+              </thead>
+
+              <tbody>
+
+                {processedOrders.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={7}
+                      className="py-14 text-center"
+                    >
+                      <Package
+                        size={40}
+                        className="mx-auto text-gray-300 mb-3"
+                      />
+
+                      <p className="font-semibold text-gray-600">
+                        No orders found
+                      </p>
+
+                      <p className="text-sm text-gray-400 mt-1">
+                        Try changing your search
+                        or filter.
+                      </p>
                     </td>
+                  </tr>
+                )}
 
-                    <td className="px-6 py-5 text-right">
+                <AnimatePresence>
+                  {processedOrders.map((order) => {
+                    const paid =
+                      order.paymentStatus ===
+                      true;
 
-                      <button
-                        onClick={() => {
-                          setSelectedOrder(order);
-                          setDrawerOpen(true);
+                    return (
+                      <motion.tr
+                        key={order.firestoreId}
+                        initial={{
+                          opacity: 0,
                         }}
-                        className="p-2 rounded-lg hover:bg-gray-100"
+                        animate={{
+                          opacity: 1,
+                        }}
+                        exit={{
+                          opacity: 0,
+                        }}
+                        className="border-b last:border-b-0 hover:bg-gray-50 transition"
                       >
-                        <MoreVertical size={18} />
-                      </button>
 
-                    </td>
+                        {/* ORDER */}
 
-                  </motion.tr>
+                        <td className="px-6 py-5">
 
-                );
+                          <p className="font-bold text-[#1C4672]">
+                            #
+                            {order.id ||
+                              order.firestoreId.slice(
+                                0,
+                                8
+                              )}
+                          </p>
 
-              })}
+                          <p className="text-xs text-gray-400 mt-1">
+                            {order.items?.length ||
+                              0}{" "}
+                            item
+                            {order.items?.length ===
+                            1
+                              ? ""
+                              : "s"}
+                          </p>
 
-            </AnimatePresence>
+                        </td>
 
-          </tbody>
+                        {/* CUSTOMER */}
 
-        </table>
+                        <td className="px-6 py-5">
 
+                          <p className="font-semibold text-sm">
+                            {order.clientName ||
+                              "Not Assigned"}
+                          </p>
+
+                        </td>
+
+                        {/* DATE */}
+
+                        <td className="px-6 py-5">
+
+                          <p className="text-sm">
+                            {formatDate(
+                              order.date
+                            )}
+                          </p>
+
+                        </td>
+
+                        {/* LOCATION */}
+
+                        <td className="px-6 py-5 max-w-[220px]">
+
+                          <div className="flex items-center gap-2">
+
+                            <MapPin
+                              size={15}
+                              className="text-gray-400 shrink-0"
+                            />
+
+                            <span className="text-sm truncate">
+                              {order.location ||
+                                "Not provided"}
+                            </span>
+
+                          </div>
+
+                        </td>
+
+                        {/* TOTAL */}
+
+                        <td className="px-6 py-5">
+
+                          <span className="font-bold text-[#1C4672]">
+                            {formatMoney(
+                              order.total
+                            )}
+                          </span>
+
+                        </td>
+
+                        {/* PAYMENT */}
+
+                        <td className="px-6 py-5">
+
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold ${
+                              paid
+                                ? "bg-green-100 text-green-700"
+                                : "bg-red-100 text-red-700"
+                            }`}
+                          >
+                            {paid ? (
+                              <CheckCircle2
+                                size={13}
+                              />
+                            ) : (
+                              <Circle
+                                size={13}
+                              />
+                            )}
+
+                            {paid
+                              ? "PAID"
+                              : "UNPAID"}
+                          </span>
+
+                        </td>
+
+                        {/* ACTION */}
+
+                        <td className="px-6 py-5 text-right">
+
+                          <button
+                            onClick={() =>
+                              openOrder(order)
+                            }
+                            className="w-9 h-9 rounded-xl hover:bg-gray-100 flex items-center justify-center ml-auto transition"
+                          >
+                            <MoreVertical
+                              size={18}
+                              className="text-gray-500"
+                            />
+                          </button>
+
+                        </td>
+
+                      </motion.tr>
+                    );
+                  })}
+                </AnimatePresence>
+
+              </tbody>
+
+            </table>
+
+          </div>
+        </div>
       </div>
 
-    </div>
+      {/* ===================================================
+          ORDER DRAWER
+      =================================================== */}
 
-  </div>
+      <AnimatePresence>
+        {drawerOpen && selectedOrder && (
+          <>
+            {/* OVERLAY */}
 
-        <AnimatePresence>
-          {drawerOpen && selectedOrder && (
-            <>
-              {/* Overlay */}
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                onClick={() => setDrawerOpen(false)}
-                className="fixed inset-0 bg-black/40 z-40"
-              />
+            <motion.div
+              initial={{
+                opacity: 0,
+              }}
+              animate={{
+                opacity: 1,
+              }}
+              exit={{
+                opacity: 0,
+              }}
+              onClick={() =>
+                setDrawerOpen(false)
+              }
+              className="fixed inset-0 bg-[#071827]/60 backdrop-blur-sm z-40"
+            />
 
-              {/* Drawer */}
-              <motion.div
-                initial={{ x: 500 }}
-                animate={{ x: 0 }}
-                exit={{ x: 500 }}
-                transition={{ type: "spring", damping: 28 }}
-                className="fixed right-0 top-0 h-screen w-full md:w-[430px] bg-white shadow-2xl z-50 overflow-y-auto"
-              >
-                <div className="sticky top-0 bg-white border-b p-5 flex justify-between items-center">
+            {/* DRAWER */}
+
+            <motion.div
+              initial={{
+                x: "100%",
+              }}
+              animate={{
+                x: 0,
+              }}
+              exit={{
+                x: "100%",
+              }}
+              transition={{
+                type: "spring",
+                damping: 28,
+                stiffness: 260,
+              }}
+              className="fixed right-0 top-0 h-screen w-full md:w-[470px] bg-white shadow-2xl z-50 flex flex-col"
+            >
+
+              {/* DRAWER HEADER */}
+
+              <div className="relative bg-[#1C4672] text-white px-6 py-6 overflow-hidden">
+
+                <div className="absolute -top-16 -right-16 w-40 h-40 rounded-full bg-[#4C86C4]/30" />
+
+                <div className="absolute -bottom-20 -left-20 w-40 h-40 rounded-full bg-[#8FC0F4]/10" />
+
+                <div className="relative z-10 flex items-start justify-between">
+
                   <div>
+
+                    <p className="text-[#8FC0F4] text-[11px] uppercase tracking-[0.18em] font-bold mb-1">
+                      Order Details
+                    </p>
+
                     <h2 className="text-xl font-bold">
-                      Order #{selectedOrder.id}
+                      #
+                      {selectedOrder.id ||
+                        selectedOrder.firestoreId.slice(
+                          0,
+                          8
+                        )}
                     </h2>
 
-                    <p className="text-gray-500 text-sm">
-                      {formatDate(selectedOrder.date)}
+                    <p className="text-white/60 text-xs mt-1">
+                      {formatDate(
+                        selectedOrder.date
+                      )}
                     </p>
+
                   </div>
 
                   <button
-                    onClick={() => setDrawerOpen(false)}
-                    className="p-2 rounded-lg hover:bg-gray-100"
+                    onClick={() =>
+                      setDrawerOpen(false)
+                    }
+                    className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition"
                   >
-                    <X size={20} />
+                    <X size={18} />
                   </button>
+
                 </div>
 
-                <div className="p-6 space-y-6">
+              </div>
 
-                  {/* Customer */}
-                  <div>
-                    <h3 className="font-semibold mb-3">Customer</h3>
+              {/* DRAWER CONTENT */}
+
+              <div className="flex-1 overflow-y-auto">
+
+                <div className="p-6 space-y-7">
+
+                  {/* CUSTOMER */}
+
+                  <section>
+
+                    <div className="flex items-center justify-between mb-3">
+
+                      <div>
+                        <h3 className="font-bold text-[#1C4672]">
+                          Customer
+                        </h3>
+
+                        <p className="text-xs text-gray-400 mt-1">
+                          Customer information
+                        </p>
+                      </div>
+
+                      <User
+                        size={18}
+                        className="text-gray-300"
+                      />
+
+                    </div>
 
                     <input
                       type="text"
-                      value={selectedOrder.clientName ?? ""}
+                      value={
+                        selectedOrder.clientName ??
+                        ""
+                      }
                       onChange={(e) => {
+                        const value =
+                          e.target.value;
+
                         updateLocalOrderField(
                           selectedOrder.firestoreId,
                           "clientName",
-                          e.target.value
+                          value
                         );
 
-                        setSelectedOrder({
-                          ...selectedOrder,
-                          clientName: e.target.value,
-                        });
+                        setSelectedOrder(
+                          (prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  clientName:
+                                    value,
+                                }
+                              : prev
+                        );
                       }}
                       onBlur={(e) =>
                         handleClientNameBlur(
@@ -616,156 +1264,352 @@ const handleDeleteOrder = async () => {
                           e.target.value
                         )
                       }
-                      placeholder="Client Name"
-                      className="w-full border rounded-xl px-4 py-3"
+                      placeholder="Customer name"
+                      className="w-full border border-gray-200 bg-gray-50 rounded-xl px-4 py-3 text-sm outline-none focus:bg-white focus:border-[#4C86C4] focus:ring-2 focus:ring-[#8FC0F4]/20 transition"
                     />
-                  </div>
 
-                  {/* Payment */}
-                  <div>
-                    <h3 className="font-semibold mb-3">
-                      Payment Status
-                    </h3>
+                  </section>
+
+                  {/* PAYMENT */}
+
+                  <section>
+
+                    <div className="flex items-center justify-between mb-3">
+
+                      <div>
+                        <h3 className="font-bold text-[#1C4672]">
+                          Payment Status
+                        </h3>
+
+                        <p className="text-xs text-gray-400 mt-1">
+                          Update payment confirmation
+                        </p>
+                      </div>
+
+                      <CreditCard
+                        size={18}
+                        className="text-gray-300"
+                      />
+
+                    </div>
 
                     <select
-                      value={selectedOrder.paymentStatus ? "paid" : "unpaid"}
+                      value={
+                        selectedOrder.paymentStatus
+                          ? "paid"
+                          : "unpaid"
+                      }
                       onChange={(e) => {
-                        const isPaid = e.target.value === "paid";
+                        const isPaid =
+                          e.target.value ===
+                          "paid";
 
-                        // Update the table
-                        updateLocalOrderField(selectedOrder.firestoreId, "paymentStatus", isPaid);
+                        updateLocalOrderField(
+                          selectedOrder.firestoreId,
+                          "paymentStatus",
+                          isPaid
+                        );
 
-                        // Update the drawer immediately
-                        setSelectedOrder((prev) => ({
-                          ...prev,
-                          paymentStatus: isPaid,
-                        }));
+                        setSelectedOrder(
+                          (prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  paymentStatus:
+                                    isPaid,
+                                }
+                              : prev
+                        );
 
-                        // Save to Firestore
-                        handlePaymentStatusChange(selectedOrder.firestoreId, isPaid);
+                        handlePaymentStatusChange(
+                          selectedOrder.firestoreId,
+                          isPaid
+                        );
                       }}
-                      className="w-full mt-1 border rounded px-3 py-2"
+                      className={`w-full border rounded-xl px-4 py-3 text-sm font-semibold outline-none transition ${
+                        selectedOrder.paymentStatus
+                          ? "border-green-200 bg-green-50 text-green-700"
+                          : "border-red-200 bg-red-50 text-red-700"
+                      }`}
                     >
-                      <option value="unpaid">Unpaid</option>
-                      <option value="paid">Paid</option>
+                      <option value="unpaid">
+                        Unpaid
+                      </option>
+
+                      <option value="paid">
+                        Paid
+                      </option>
                     </select>
-                  </div>
 
-                  {/* Information */}
-                  <div className="space-y-3 rounded-2xl bg-gray-50 p-5">
+                  </section>
 
-                    <div className="flex justify-between">
-                      <span className="text-gray-500">
-                        Total
-                      </span>
+                  {/* ORDER INFORMATION */}
 
-                      <span className="font-bold">
-                        ₦{Number(selectedOrder.total).toLocaleString()}
-                      </span>
-                    </div>
+                  <section>
 
-                    <div className="flex justify-between">
-                      <span className="text-gray-500">
-                        Location
-                      </span>
-
-                      <span>{selectedOrder.location}</span>
-                    </div>
-
-                    <div className="flex justify-between">
-                      <span className="text-gray-500">
-                        Payment
-                      </span>
-
-                      <span>{selectedOrder.payment}</span>
-                    </div>
-
-                    <div className="flex justify-between">
-                      <span className="text-gray-500">
-                        Delivery
-                      </span>
-
-                      <span className="text-right">
-                        {selectedOrder.time
-                          ? new Date(selectedOrder.time).toLocaleString()
-                          : "--"}
-                      </span>
-                    </div>
-
-                  </div>
-
-                  {/* Items */}
-                  <div>
-
-                    <h3 className="font-semibold mb-4">
-                      Ordered Items
+                    <h3 className="font-bold text-[#1C4672] mb-3">
+                      Order Information
                     </h3>
+
+                    <div className="rounded-2xl bg-gray-50 border border-gray-100 p-5 space-y-4">
+
+                      <div className="flex items-start gap-3">
+
+                        <CalendarDays
+                          size={17}
+                          className="text-[#4C86C4] mt-0.5"
+                        />
+
+                        <div>
+                          <p className="text-[11px] text-gray-400 uppercase font-semibold">
+                            Order Date
+                          </p>
+
+                          <p className="text-sm font-medium mt-1">
+                            {formatDate(
+                              selectedOrder.date
+                            )}
+                          </p>
+                        </div>
+
+                      </div>
+
+                      <div className="flex items-start gap-3">
+
+                        <MapPin
+                          size={17}
+                          className="text-[#4C86C4] mt-0.5"
+                        />
+
+                        <div>
+                          <p className="text-[11px] text-gray-400 uppercase font-semibold">
+                            Delivery Location
+                          </p>
+
+                          <p className="text-sm font-medium mt-1">
+                            {selectedOrder.location ||
+                              "Not provided"}
+                          </p>
+                        </div>
+
+                      </div>
+
+                      <div className="flex items-start gap-3">
+
+                        <Truck
+                          size={17}
+                          className="text-[#4C86C4] mt-0.5"
+                        />
+
+                        <div>
+                          <p className="text-[11px] text-gray-400 uppercase font-semibold">
+                            Delivery
+                          </p>
+
+                          <p className="text-sm font-medium mt-1">
+                            {selectedOrder.time
+                              ? new Date(
+                                  selectedOrder.time
+                                ).toLocaleString()
+                              : "--"}
+                          </p>
+                        </div>
+
+                      </div>
+
+                      <div className="flex items-start gap-3">
+
+                        <CreditCard
+                          size={17}
+                          className="text-[#4C86C4] mt-0.5"
+                        />
+
+                        <div>
+                          <p className="text-[11px] text-gray-400 uppercase font-semibold">
+                            Payment Method
+                          </p>
+
+                          <p className="text-sm font-medium mt-1">
+                            {selectedOrder.payment ||
+                              "Not specified"}
+                          </p>
+                        </div>
+
+                      </div>
+
+                    </div>
+
+                  </section>
+
+                  {/* ITEMS */}
+
+                  <section>
+
+                    <div className="flex items-center justify-between mb-3">
+
+                      <div>
+                        <h3 className="font-bold text-[#1C4672]">
+                          Ordered Items
+                        </h3>
+
+                        <p className="text-xs text-gray-400 mt-1">
+                          {selectedOrder.items
+                            ?.length || 0}{" "}
+                          item
+                          {selectedOrder.items
+                            ?.length === 1
+                            ? ""
+                            : "s"}
+                        </p>
+                      </div>
+
+                      <ShoppingBag
+                        size={18}
+                        className="text-gray-300"
+                      />
+
+                    </div>
 
                     <div className="space-y-3">
 
-                      {selectedOrder.items?.map((item) => (
-                        <div
-                          key={item.id}
-                          className="flex justify-between border rounded-xl p-4"
-                        >
-                          <div>
+                      {selectedOrder.items
+                        ?.length ? (
+                        selectedOrder.items.map(
+                          (item, index) => (
+                            <div
+                              key={
+                                item.id ||
+                                `${item.productId}-${index}`
+                              }
+                              className="border border-gray-100 rounded-2xl p-4 bg-white shadow-sm"
+                            >
 
-                            <p className="font-medium">
-                              {item.name}
-                            </p>
+                              <div className="flex items-start justify-between gap-4">
 
-                            <p className="text-sm text-gray-500">
-                              Qty {item.qty}
-                            </p>
+                                <div className="min-w-0">
 
-                          </div>
+                                  <p className="font-semibold text-sm text-gray-800">
+                                    {item.name ||
+                                      "Unnamed Product"}
+                                  </p>
 
-                          <div className="font-semibold">
-                            ₦
-                            {(
-                              Number(item.price) *
-                              item.qty
-                            ).toLocaleString()}
-                          </div>
+                                  {(item.volume ||
+                                    item.packSize) && (
+                                    <p className="text-xs text-gray-400 mt-1">
+                                      {item.volume &&
+                                        `${item.volume}`}
+                                      {item.volume &&
+                                        item.packSize &&
+                                        " • "}
+                                      {item.packSize &&
+                                        `${item.packSize}`}
+                                    </p>
+                                  )}
 
+                                  <p className="text-xs text-gray-500 mt-2">
+                                    Qty:{" "}
+                                    {item.qty}
+                                  </p>
+
+                                </div>
+
+                                <p className="font-bold text-sm text-[#1C4672] whitespace-nowrap">
+                                  {formatMoney(
+                                    Number(
+                                      item.price ||
+                                        0
+                                    ) *
+                                      Number(
+                                        item.qty ||
+                                          0
+                                      )
+                                  )}
+                                </p>
+
+                              </div>
+
+                            </div>
+                          )
+                        )
+                      ) : (
+                        <div className="rounded-2xl bg-gray-50 p-5 text-center text-sm text-gray-400">
+                          No items recorded.
                         </div>
-                      ))}
+                      )}
 
                     </div>
 
-                  </div>
+                  </section>
+
+                  {/* TOTAL */}
+
+                  <section>
+
+                    <div className="rounded-2xl bg-[#F5F9FD] border border-[#8FC0F4]/20 p-5">
+
+                      <div className="flex justify-between items-center">
+
+                        <span className="text-sm text-gray-500">
+                          Order Total
+                        </span>
+
+                        <span className="text-2xl font-bold text-[#1C4672]">
+                          {formatMoney(
+                            selectedOrder.total
+                          )}
+                        </span>
+
+                      </div>
+
+                    </div>
+
+                  </section>
 
                 </div>
+              </div>
 
-                <div className="sticky bottom-0 bg-white border-t p-4 flex justify-center">
-                  <button
-                    onClick={() => {
-                      setOrderToDelete(selectedOrder);
-                      setDeleteModalOpen(true);
-                    }}
-                    className="w-full bg-red-700 hover:bg-red-800 transition py-3 rounded-xl text-white font-medium"
-                  >
-                    Delete Order
-                  </button>
-                </div>
-              </motion.div>
-            </>
-          )}
-        </AnimatePresence>
+              {/* DRAWER FOOTER */}
 
-        <DeleteOrderModal
-          open={deleteModalOpen}
-          loading={deleting}
-          orderId={orderToDelete?.id}
-          onClose={() => {
-              if (deleting) return;
+              <div className="border-t bg-white p-4">
 
-              setDeleteModalOpen(false);
-              setOrderToDelete(null);
-          }}
-          onConfirm={handleDeleteOrder}
-        />
+                <button
+                  onClick={() => {
+                    setOrderToDelete(
+                      selectedOrder
+                    );
 
-  </div>
+                    setDeleteModalOpen(true);
+                  }}
+                  className="w-full h-11 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 border border-red-100 font-semibold text-sm flex items-center justify-center gap-2 transition"
+                >
+                  <Trash2 size={17} />
+
+                  Delete Order
+                </button>
+
+              </div>
+
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* ===================================================
+          DELETE MODAL
+      =================================================== */}
+
+      <DeleteOrderModal
+        open={deleteModalOpen}
+        loading={deleting}
+        orderId={orderToDelete?.id}
+        onClose={() => {
+          if (deleting) return;
+
+          setDeleteModalOpen(false);
+          setOrderToDelete(null);
+        }}
+        onConfirm={handleDeleteOrder}
+      />
+    </div>
   );
 }

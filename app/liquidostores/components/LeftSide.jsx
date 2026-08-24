@@ -3,13 +3,13 @@ import React, { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import { assets } from '@/public/assets';
 import { Quicksand } from 'next/font/google';
-import { ShoppingCart, Star, Home, Phone, HelpCircle, StarOff, MinusCircle, ArrowRight, Package, Boxes, History } from "lucide-react";
+import { ShoppingCart, Star, Home, Phone, HelpCircle, StarOff, MinusCircle, ArrowRight, Package, Boxes, History, Heart } from "lucide-react";
 import Link from 'next/link';
 import { FaPerson } from 'react-icons/fa6';
 import { useStore } from '@/app/context/StoreContext';
 import { useRouter } from 'next/navigation';
 import BulkBookingModal from "../../components/BulkBookingModal";
-
+import Reviews from './Reviews';
 
 
 const quick = Quicksand({
@@ -23,7 +23,8 @@ const LeftSide = () => {
 
     const router = useRouter();
     const [showRepModal, setShowRepModal] = useState(false);
-    
+    const [showReviews, setShowReviews] = useState(false);
+
     const handleCategoryClick = (cat, option) => {
         filterByCategoryAndOption(categories, option);
     };
@@ -86,7 +87,7 @@ useEffect(() => {
                     {viewFavourites ? (
                         <> <MinusCircle size={16}/> Close Favourites</>   
                     ) : (
-                        <> <Star size={16} /> Favorites / Wishlist</>
+                        <> <Heart size={16} /> Favorites / Wishlist</>
                     )}
 
                     {!viewFavourites && mounted && favourites.length > 0 && (
@@ -94,6 +95,14 @@ useEffect(() => {
                     {favourites.length}
                     </span>
                 )}
+                </div>
+
+                <div
+                    onClick={() => setShowReviews(true)}
+                    className="relative flex items-center text-sm gap-3 cursor-pointer text-white hover:text-[#c4e0f9]"
+                >
+                    <Star size={16} />
+                    Reviews
                 </div>
 
                 <div
@@ -138,10 +147,14 @@ useEffect(() => {
             </div>
         </div>
 
-        
            <BulkBookingModal 
                 open={showRepModal} 
                 onClose={() => setShowRepModal(false)} 
+            />
+
+            <Reviews
+                open={showReviews}
+                onClose={() => setShowReviews(false)}
             />
     </div>
     );

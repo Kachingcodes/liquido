@@ -1,14 +1,26 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { db } from "../../../firebase/firebase";
 import {
   addDoc,
   collection,
   doc,
   updateDoc,
+  getDocs,
 } from "firebase/firestore";
-import { X, Plus, Trash2 } from "lucide-react";
+import { db } from "../../../firebase/firebase";
+import {
+  X,
+  Plus,
+  Trash2,
+  Image as ImageIcon,
+  Package,
+  Tag,
+  Layers,
+  Save,
+} from "lucide-react";
+import { CldImage } from "next-cloudinary";
+import toast from "react-hot-toast";
 
 const ProductForm = ({
   mode,
@@ -16,91 +28,140 @@ const ProductForm = ({
   onClose,
   onSuccess,
 }) => {
-  const prodOptions = {
-    "Water & Drinks": [
-      "Bottled Water",
-      "Dispenser Refills",
-      "Energy Drinks",
-      "Soda",
-      "Fruit Juices",
-      "Diary",
-      "Wine & Alcoholic Beverages",
-    ],
-    "Hygiene & Cleaning": [
-      "Mouthwash",
-      "Disinfectants",
-      "Soaps",
-    ],
-    "Cooking & Edible Liquids": [
-      "Cooking Oil",
-      "Vinegar",
-      "Liquid Seasoning",
-      "Syrup",
-    ],
-    "Personal Care": [
-      "Shampoos",
-      "Conditioners",
-      "Body Oils",
-      "Lotions",
-    ],
-    "Luxury & Lifestyle": [
-      "Perfumes",
-      "Essential Oils",
-      "Fragrance Diffusers",
-    ],
-    Automobile: [
-      "Engine Oil",
-      "Transmission Fluid",
-      "Coolant",
-      "Gear Oil",
-    ],
-  };
-
   const emptyVariant = {
+    variantId: crypto.randomUUID(),
     volume: "",
     packSize: "",
     price: "",
     stock: "",
   };
 
+  const [selectedImage, setSelectedImage] = useState(null);
+  const [categories, setCategories] = useState([]);
+  const [options, setOptions] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState("");
 
   const [formData, setFormData] = useState({
     name: "",
-    category: "",
-    option: "",
-    image: "",
+    categories: "",
+    options: "",
+    image: null,
     variants: [emptyVariant],
     isVisible: true,
   });
+
+  // ================= IMAGE PREVIEW =================
+
+  useEffect(() => {
+    if (!selectedImage) {
+      setPreviewUrl("");
+      return;
+    }
+
+    const url = URL.createObjectURL(selectedImage);
+    setPreviewUrl(url);
+
+    return () => URL.revokeObjectURL(url);
+  }, [selectedImage]);
+
+  // ================= LOAD PRODUCT =================
 
   useEffect(() => {
     if (mode === "edit" && product) {
       setFormData({
         name: product.name || "",
-        category: product.category || "",
-        option: product.option || "",
-        image: product.image || "",
+
+        categories:
+          typeof product.categories === "object"
+            ? product.categories.id
+            : product.categories || "",
+
+        options:
+          typeof product.options === "object"
+            ? product.options.id
+            : product.options || "",
+
+        image: product.image || null,
+
         variants:
           product.variants?.length > 0
             ? product.variants
             : [emptyVariant],
+
+        isVisible: product.isVisible ?? true,
       });
     }
   }, [mode, product]);
 
-  const filteredOptions =
-    prodOptions[formData.category] || [];
+  // ================= FETCH CATEGORIES =================
+
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const snapshot = await getDocs(
+          collection(db, "categories")
+        );
+
+        const data = snapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        }));
+
+        setCategories(data.filter((cat) => cat.active));
+      } catch (error) {
+        console.error("Error fetching categories:", error);
+      }
+    };
+
+    fetchCategories();
+  }, []);
+
+  // ================= FETCH OPTIONS =================
+
+  useEffect(() => {
+    if (!formData.categories) {
+      setOptions([]);
+      return;
+    }
+
+    const fetchOptions = async () => {
+      try {
+        const snapshot = await getDocs(
+          collection(
+            db,
+            "categories",
+            formData.categories,
+            "options"
+          )
+        );
+
+        const data = snapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        }));
+
+        setOptions(data.filter((opt) => opt.active));
+      } catch (error) {
+        console.error("Error fetching options:", error);
+      }
+    };
+
+    fetchOptions();
+  }, [formData.categories]);
+
+  // ================= INPUT HANDLING =================
 
   const handleChange = (e) => {
     const { name, value } = e.target;
 
-    if (name === "category") {
+    if (name === "categories") {
       setFormData((prev) => ({
         ...prev,
-        category: value,
-        option: "",
+        categories: value,
+        options: "",
       }));
+
       return;
     }
 
@@ -110,11 +171,9 @@ const ProductForm = ({
     }));
   };
 
-  const handleVariantChange = (
-    index,
-    field,
-    value
-  ) => {
+  // ================= VARIANTS =================
+
+  const handleVariantChange = (index, field, value) => {
     const updatedVariants = [...formData.variants];
 
     updatedVariants[index][field] =
@@ -134,6 +193,7 @@ const ProductForm = ({
       variants: [
         ...prev.variants,
         {
+          variantId: crypto.randomUUID(),
           volume: "",
           packSize: "",
           price: "",
@@ -154,294 +214,627 @@ const ProductForm = ({
     }));
   };
 
+  // ================= SUBMIT =================
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (mode === "add" && !selectedImage) {
+      toast.error("Please select a product image.");
+      return;
+    }
 
     setLoading(true);
 
     try {
-      if (mode === "add") {
-        await addDoc(collection(db, "products"), {
-          ...formData,
-        });
-      } else {
-        await updateDoc(
-          doc(db, "products", product.id),
+      let uploadedImage = formData.image
+        ? {
+            publicId: formData.image.publicId || "",
+            secureUrl: formData.image.secureUrl || "",
+          }
+        : null;
+
+      // ================= CLOUDINARY =================
+
+      if (selectedImage) {
+        const data = new FormData();
+
+        data.append("file", selectedImage);
+        data.append(
+          "upload_preset",
+          "liquido_products"
+        );
+
+        const response = await fetch(
+          "https://api.cloudinary.com/v1_1/ydnwlzcj/image/upload",
           {
-            ...formData,
+            method: "POST",
+            body: data,
           }
         );
+
+        const result = await response.json();
+
+        uploadedImage = {
+          publicId: result.public_id,
+          secureUrl: result.secure_url,
+        };
+      }
+
+      // ================= CATEGORY / OPTION =================
+
+      const selectedCategory = categories.find(
+        (cat) => cat.id === formData.categories
+      );
+
+      const selectedOption = options.find(
+        (opt) => opt.id === formData.options
+      );
+
+      if (!selectedCategory || !selectedOption) {
+        toast.error(
+          "Please select a valid category and option."
+        );
+
+        setLoading(false);
+        return;
+      }
+
+      // ================= PRODUCT DATA =================
+
+      const productData = {
+        ...formData,
+
+        image: uploadedImage,
+
+        categories: {
+          id: selectedCategory.id,
+          name: selectedCategory.name,
+        },
+
+        options: {
+          id: selectedOption.id,
+          name: selectedOption.name,
+        },
+
+        updatedAt: new Date(),
+      };
+
+      // ================= ADD =================
+
+      if (mode === "add") {
+        await addDoc(collection(db, "products"), {
+          ...productData,
+          createdAt: new Date(),
+        });
+
+        toast.success("Product saved successfully");
+      }
+
+      // ================= UPDATE =================
+
+      else {
+        await updateDoc(
+          doc(db, "products", product.id),
+          productData
+        );
+
+        toast.success("Product updated successfully");
       }
 
       onSuccess();
     } catch (error) {
       console.error(error);
-      alert("Failed to save product.");
+      toast.error("Failed to save product.");
     } finally {
       setLoading(false);
     }
   };
 
+  // ================= UI =================
+
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center">
+    <div className="fixed inset-0 z-50">
 
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-4xl p-6 relative max-h-[90vh] overflow-y-auto">
+      {/* Overlay */}
 
-        <button
-          onClick={onClose}
-          className="absolute top-5 right-5 text-gray-500 hover:text-black"
-        >
-          <X size={22} />
-        </button>
+      <div
+        onClick={onClose}
+        className="absolute inset-0 bg-black/40 backdrop-blur-[2px]"
+      />
 
-        <h2 className="text-2xl font-semibold mb-6">
-          {mode === "add"
-            ? "Add Product"
-            : "Edit Product"}
-        </h2>
+      {/* Drawer */}
 
-        <form
-          onSubmit={handleSubmit}
-          className="space-y-5"
-        >
+      <div className="absolute right-0 top-0 h-full w-full md:max-w-2xl bg-white shadow-2xl flex flex-col">
 
-          <div className="grid grid-cols-2 gap-5">
+        {/* ================= HEADER ================= */}
+
+        <div className="shrink-0 border-b bg-white px-5 md:px-7 py-5">
+
+          <div className="flex items-start justify-between">
 
             <div>
-              <label className="block mb-2 font-medium">
-                Product Name
-              </label>
 
-              <input
-                type="text"
-                name="name"
-                value={formData.name}
-                onChange={handleChange}
-                required
-                className="w-full border rounded-lg px-3 py-2"
-              />
-            </div>
+              <div className="flex items-center gap-3">
 
-            <div>
-              <label className="block mb-2 font-medium">
-                Category
-              </label>
+                <div className="w-10 h-10 rounded-xl bg-[#1C4672]/10 flex items-center justify-center">
+                  <Package
+                    size={21}
+                    className="text-[#1C4672]"
+                  />
+                </div>
 
-              <select
-                name="category"
-                value={formData.category}
-                onChange={handleChange}
-                required
-                className="w-full border rounded-lg px-3 py-2"
-              >
-                <option value="">
-                  Select Category
-                </option>
+                <div>
 
-                {Object.keys(prodOptions).map((cat) => (
-                  <option
-                    key={cat}
-                    value={cat}
-                  >
-                    {cat}
-                  </option>
-                ))}
-              </select>
+                  <h2 className="text-xl md:text-2xl font-bold text-gray-900">
+                    {mode === "add"
+                      ? "Add Product"
+                      : "Edit Product"}
+                  </h2>
+
+                  <p className="text-sm text-gray-500 mt-0.5">
+                    {mode === "add"
+                      ? "Add a new product to your store."
+                      : "Update your product information."}
+                  </p>
+
+                </div>
+
+              </div>
 
             </div>
-
-            <div>
-              <label className="block mb-2 font-medium">
-                Option
-              </label>
-
-              <select
-                name="option"
-                value={formData.option}
-                onChange={handleChange}
-                required
-                disabled={!formData.category}
-                className="w-full border rounded-lg px-3 py-2"
-              >
-                <option value="">
-                  {formData.category
-                    ? "Select Option"
-                    : "Select Category First"}
-                </option>
-
-                {filteredOptions.map((option) => (
-                  <option
-                    key={option}
-                    value={option}
-                  >
-                    {option}
-                  </option>
-                ))}
-              </select>
-
-            </div>
-
-            <div>
-              <label className="block mb-2 font-medium">
-                Image Path
-              </label>
-
-              <input
-                type="text"
-                name="image"
-                value={formData.image}
-                onChange={handleChange}
-                required
-                className="w-full border rounded-lg px-3 py-2"
-              />
-            </div>
-
-          </div>
-
-          <div className="border rounded-xl p-5">
-
-            <div className="flex items-center justify-between mb-4">
-
-              <h3 className="font-semibold text-lg">
-                Variants
-              </h3>
-
-              <button
-                type="button"
-                onClick={addVariant}
-                className="flex items-center gap-2 bg-black text-white px-3 py-2 rounded-lg"
-              >
-                <Plus size={18} />
-                Add Variant
-              </button>
-
-            </div>
-
-              <div className="overflow-x-auto">
-              <table className="w-full border border-gray-200 rounded-lg">
-                <thead className="bg-gray-100">
-                  <tr>
-                    <th className="border px-3 py-2 text-left">Volume</th>
-                    <th className="border px-3 py-2 text-left">Pack Size</th>
-                    <th className="border px-3 py-2 text-left">Price (₦)</th>
-                    <th className="border px-3 py-2 text-left">Stock</th>
-                    <th className="border px-3 py-2 text-center">Action</th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {formData.variants.map((variant, index) => (
-                    <tr key={index}>
-                      <td className="border p-2">
-                        <input
-                          type="text"
-                          placeholder="e.g. 33cl"
-                          value={variant.volume}
-                          onChange={(e) =>
-                            handleVariantChange(
-                              index,
-                              "volume",
-                              e.target.value
-                            )
-                          }
-                          required
-                          className="w-full border rounded-md px-2 py-2"
-                        />
-                      </td>
-
-                      <td className="border p-2">
-                        <input
-                          type="number"
-                          placeholder="12"
-                          value={variant.packSize}
-                          onChange={(e) =>
-                            handleVariantChange(
-                              index,
-                              "packSize",
-                              e.target.value
-                            )
-                          }
-                          className="w-full border rounded-md px-2 py-2"
-                        />
-                      </td>
-
-                      <td className="border p-2">
-                        <input
-                          type="number"
-                          placeholder="3500"
-                          value={variant.price}
-                          onChange={(e) =>
-                            handleVariantChange(
-                              index,
-                              "price",
-                              e.target.value
-                            )
-                          }
-                          required
-                          className="w-full border rounded-md px-2 py-2"
-                        />
-                      </td>
-
-                      <td className="border p-2">
-                        <input
-                          type="number"
-                          placeholder="20"
-                          value={variant.stock}
-                          onChange={(e) =>
-                            handleVariantChange(
-                              index,
-                              "stock",
-                              e.target.value
-                            )
-                          }
-                          required
-                          className="w-full border rounded-md px-2 py-2"
-                        />
-                      </td>
-
-                      <td className="border p-2 text-center">
-                        <button
-                          type="button"
-                          onClick={() => removeVariant(index)}
-                          disabled={formData.variants.length === 1}
-                          className={`p-2 rounded-md transition ${
-                            formData.variants.length === 1
-                              ? "bg-gray-200 text-gray-400 cursor-not-allowed"
-                              : "bg-red-500 text-white hover:bg-red-600"
-                          }`}
-                        >
-                          <Trash2 size={18} />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-          </div>
-
-          <div className="flex justify-end gap-3 pt-2">
 
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-2 border rounded-lg hover:bg-gray-100 transition"
+              className="p-2 rounded-xl text-gray-500 hover:bg-gray-100 hover:text-gray-900 transition"
             >
-              Cancel
+              <X size={21} />
             </button>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="px-6 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition disabled:opacity-50"
-            >
-              {loading
-                ? "Saving..."
-                : mode === "add"
-                ? "Add Product"
-                : "Update Product"}
-            </button>
+          </div>
+
+        </div>
+
+        {/* ================= CONTENT ================= */}
+
+        <form
+          onSubmit={handleSubmit}
+          className="flex-1 overflow-y-auto"
+        >
+
+          <div className="p-5 md:p-7 space-y-7">
+
+            {/* ================= BASIC INFORMATION ================= */}
+
+            <section>
+
+              <div className="flex items-center gap-2 mb-4">
+
+                <div className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center">
+                  <Tag size={17} />
+                </div>
+
+                <div>
+                  <h3 className="font-semibold text-gray-900">
+                    Product Information
+                  </h3>
+
+                  <p className="text-xs text-gray-500">
+                    Basic details about the product.
+                  </p>
+                </div>
+
+              </div>
+
+              <div className="space-y-4">
+
+                {/* Product Name */}
+
+                <div>
+
+                  <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                    Product Name
+                  </label>
+
+                  <input
+                    type="text"
+                    name="name"
+                    value={formData.name}
+                    onChange={handleChange}
+                    required
+                    placeholder="Enter product name"
+                    className="w-full h-11 border border-gray-200 rounded-xl px-4 outline-none transition focus:border-[#1C4672] focus:ring-2 focus:ring-[#1C4672]/10"
+                  />
+
+                </div>
+
+                {/* Category + Option */}
+
+                <div className="grid sm:grid-cols-2 gap-4">
+
+                  <div>
+
+                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                      Category
+                    </label>
+
+                    <select
+                      name="categories"
+                      value={formData.categories}
+                      onChange={handleChange}
+                      required
+                      className="w-full h-11 border border-gray-200 rounded-xl px-3 outline-none bg-white focus:border-[#1C4672] focus:ring-2 focus:ring-[#1C4672]/10"
+                    >
+
+                      <option value="">
+                        Select Category
+                      </option>
+
+                      {categories.map((category) => (
+                        <option
+                          key={category.id}
+                          value={category.id}
+                        >
+                          {category.name}
+                        </option>
+                      ))}
+
+                    </select>
+
+                  </div>
+
+                  <div>
+
+                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                      Option
+                    </label>
+
+                    <select
+                      name="options"
+                      value={formData.options}
+                      onChange={handleChange}
+                      required
+                      disabled={!formData.categories}
+                      className="w-full h-11 border border-gray-200 rounded-xl px-3 outline-none bg-white disabled:bg-gray-50 disabled:text-gray-400 focus:border-[#1C4672] focus:ring-2 focus:ring-[#1C4672]/10"
+                    >
+
+                      <option value="">
+                        {formData.categories
+                          ? "Select Option"
+                          : "Select Category First"}
+                      </option>
+
+                      {options.map((option) => (
+                        <option
+                          key={option.id}
+                          value={option.id}
+                        >
+                          {option.name}
+                        </option>
+                      ))}
+
+                    </select>
+
+                  </div>
+
+                </div>
+
+              </div>
+
+            </section>
+
+            {/* ================= IMAGE ================= */}
+
+            <section>
+
+              <div className="flex items-center gap-2 mb-4">
+
+                <div className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center">
+                  <ImageIcon size={17} />
+                </div>
+
+                <div>
+
+                  <h3 className="font-semibold text-gray-900">
+                    Product Image
+                  </h3>
+
+                  <p className="text-xs text-gray-500">
+                    Upload the main product image.
+                  </p>
+
+                </div>
+
+              </div>
+
+              <label className="block border-2 border-dashed border-gray-200 rounded-2xl p-5 hover:border-[#1C4672]/40 transition cursor-pointer">
+
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    if (e.target.files?.[0]) {
+                      setSelectedImage(
+                        e.target.files[0]
+                      );
+                    }
+                  }}
+                />
+
+                <div className="flex flex-col items-center justify-center text-center">
+
+                  {selectedImage && previewUrl ? (
+
+                    <img
+                      src={previewUrl}
+                      alt="Preview"
+                      className="w-40 h-40 object-cover rounded-xl border"
+                    />
+
+                  ) : typeof formData.image === "object" &&
+                    formData.image?.publicId ? (
+
+                    <CldImage
+                      src={formData.image.publicId}
+                      width={160}
+                      height={160}
+                      alt="Product"
+                      className="w-40 h-40 rounded-xl border object-cover"
+                    />
+
+                  ) : typeof formData.image === "string" &&
+                    formData.image ? (
+
+                    <img
+                      src={formData.image}
+                      alt="Product"
+                      className="w-40 h-40 object-cover rounded-xl border"
+                    />
+
+                  ) : (
+
+                    <>
+
+                      <div className="w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center mb-3">
+                        <ImageIcon
+                          size={22}
+                          className="text-gray-400"
+                        />
+                      </div>
+
+                      <p className="font-medium text-gray-700">
+                        Click to upload image
+                      </p>
+
+                      <p className="text-xs text-gray-400 mt-1">
+                        PNG, JPG or WEBP
+                      </p>
+
+                    </>
+
+                  )}
+
+                </div>
+
+              </label>
+
+              {selectedImage && (
+                <p className="text-xs text-gray-500 mt-2">
+                  Selected: {selectedImage.name}
+                </p>
+              )}
+
+            </section>
+
+            {/* ================= VARIANTS ================= */}
+
+            <section>
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+
+                <div className="flex items-center gap-2">
+
+                  <div className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center">
+                    <Layers size={17} />
+                  </div>
+
+                  <div>
+
+                    <h3 className="font-semibold text-gray-900">
+                      Product Variants
+                    </h3>
+
+                    <p className="text-xs text-gray-500">
+                      Manage volume, pricing and stock.
+                    </p>
+
+                  </div>
+
+                </div>
+
+                <button
+                  type="button"
+                  onClick={addVariant}
+                  className="flex items-center justify-center gap-2 h-10 px-4 rounded-xl bg-[#1C4672] text-white text-sm font-semibold hover:bg-[#16395d] transition"
+                >
+                  <Plus size={17} />
+                  Add Variant
+                </button>
+
+              </div>
+
+              <div className="space-y-3">
+
+                {formData.variants.map(
+                  (variant, index) => (
+
+                    <div
+                      key={variant.variantId || index}
+                      className="border border-gray-200 rounded-2xl p-4 bg-gray-50/50"
+                    >
+
+                      <div className="flex items-center justify-between mb-3">
+
+                        <span className="text-sm font-semibold text-gray-700">
+                          Variant {index + 1}
+                        </span>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            removeVariant(index)
+                          }
+                          disabled={
+                            formData.variants.length ===
+                            1
+                          }
+                          className="w-8 h-8 rounded-lg flex items-center justify-center text-red-500 hover:bg-red-50 disabled:text-gray-300 disabled:hover:bg-transparent transition"
+                        >
+                          <Trash2 size={17} />
+                        </button>
+
+                      </div>
+
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+
+                        <div>
+
+                          <label className="block text-xs font-medium text-gray-500 mb-1">
+                            Volume
+                          </label>
+
+                          <input
+                            type="text"
+                            placeholder="33cl"
+                            value={variant.volume}
+                            onChange={(e) =>
+                              handleVariantChange(
+                                index,
+                                "volume",
+                                e.target.value
+                              )
+                            }
+                            required
+                            className="w-full h-10 border border-gray-200 bg-white rounded-lg px-3 text-sm outline-none focus:border-[#1C4672]"
+                          />
+
+                        </div>
+
+                        <div>
+
+                          <label className="block text-xs font-medium text-gray-500 mb-1">
+                            Pack Size
+                          </label>
+
+                          <input
+                            type="number"
+                            placeholder="12"
+                            value={variant.packSize}
+                            onChange={(e) =>
+                              handleVariantChange(
+                                index,
+                                "packSize",
+                                e.target.value
+                              )
+                            }
+                            className="w-full h-10 border border-gray-200 bg-white rounded-lg px-3 text-sm outline-none focus:border-[#1C4672]"
+                          />
+
+                        </div>
+
+                        <div>
+
+                          <label className="block text-xs font-medium text-gray-500 mb-1">
+                            Price (₦)
+                          </label>
+
+                          <input
+                            type="number"
+                            placeholder="3500"
+                            value={variant.price}
+                            onChange={(e) =>
+                              handleVariantChange(
+                                index,
+                                "price",
+                                e.target.value
+                              )
+                            }
+                            required
+                            className="w-full h-10 border border-gray-200 bg-white rounded-lg px-3 text-sm outline-none focus:border-[#1C4672]"
+                          />
+
+                        </div>
+
+                        <div>
+
+                          <label className="block text-xs font-medium text-gray-500 mb-1">
+                            Stock
+                          </label>
+
+                          <input
+                            type="number"
+                            placeholder="20"
+                            value={variant.stock}
+                            onChange={(e) =>
+                              handleVariantChange(
+                                index,
+                                "stock",
+                                e.target.value
+                              )
+                            }
+                            required
+                            className="w-full h-10 border border-gray-200 bg-white rounded-lg px-3 text-sm outline-none focus:border-[#1C4672]"
+                          />
+
+                        </div>
+
+                      </div>
+
+                    </div>
+
+                  )
+                )}
+
+              </div>
+
+            </section>
+
+          </div>
+
+          {/* ================= FOOTER ================= */}
+
+          <div className="sticky bottom-0 bg-white border-t px-5 md:px-7 py-4">
+
+            <div className="flex gap-3">
+
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={loading}
+                className="flex-1 h-11 rounded-xl border border-gray-200 text-gray-700 font-semibold hover:bg-gray-50 transition disabled:opacity-50"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="flex-1 h-11 rounded-xl bg-[#1C4672] text-white font-semibold hover:bg-[#16395d] transition disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+
+                <Save size={17} />
+
+                {loading
+                  ? "Saving..."
+                  : mode === "add"
+                  ? "Add Product"
+                  : "Update Product"}
+
+              </button>
+
+            </div>
 
           </div>
 

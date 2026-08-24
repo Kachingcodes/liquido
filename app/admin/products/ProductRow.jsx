@@ -2,6 +2,7 @@
 
 import ProductActionMenu from "./ProductActionMenu";
 import VisibilityToggle from "./VisibilityToggle";
+import ProductImage from "../../liquidostores/components/ProductImage";
 
 export default function ProductRow({
   product,
@@ -10,62 +11,101 @@ export default function ProductRow({
   onDelete,
   onVisibilityChange,
 }) {
+  const category =
+    typeof product.categories === "object"
+      ? product.categories?.name
+      : product.categories;
+
+  const option =
+    typeof product.options === "object"
+      ? product.options?.name
+      : product.options;
+
+  const variantCount = product.variants?.length || 0;
+
+  const isVisible = product.isVisible !== false;
+
   return (
-    <tr className="border-t hover:bg-gray-50 transition">
-      {/* Image */}
-      <td className="px-5 py-3">
-        <img
-          src={product.image}
-          alt={product.name}
-          className="w-16 h-16 object-contain rounded-lg"
-        />
+    <tr className="group border-b border-gray-100 last:border-b-0 hover:bg-[#F8FBFE] transition-colors duration-200">
+      {/* ================= PRODUCT ================= */}
+      <td className="px-6 py-4">
+        <div className="flex items-center gap-4 min-w-[240px]">
+          {/* Product Image */}
+          <div className="shrink-0">
+            <ProductImage
+              image={product.image}
+              alt={product.name}
+              width={64}
+              height={64}
+              className="w-14 h-14 rounded-xl object-cover border border-gray-100 bg-gray-50"
+            />
+          </div>
+
+          {/* Product Name */}
+          <div className="min-w-0">
+            <p className="font-semibold text-gray-800 truncate max-w-[220px]">
+              {product.name || "Unnamed Product"}
+            </p>
+
+            <p className="text-xs text-gray-400 mt-1">
+              {variantCount}{" "}
+              {variantCount === 1 ? "variant" : "variants"}
+            </p>
+          </div>
+        </div>
       </td>
 
-      {/* Product */}
-      <td className="px-5 py-3">
-        <p className="font-semibold text-gray-900">
-          {product.name}
-        </p>
+      {/* ================= CATEGORY ================= */}
+      <td className="px-5 py-4">
+        {category ? (
+          <span className="inline-flex items-center px-3 py-1.5 rounded-lg bg-gray-100 text-gray-600 text-xs font-medium">
+            {category}
+          </span>
+        ) : (
+          <span className="text-gray-400 text-sm">—</span>
+        )}
       </td>
 
-      {/* Category */}
-      <td className="px-5 py-3">
-        {product.category}
+      {/* ================= OPTION ================= */}
+      <td className="px-5 py-4">
+        {option ? (
+          <span className="text-sm text-gray-600">
+            {option}
+          </span>
+        ) : (
+          <span className="text-gray-400 text-sm">—</span>
+        )}
       </td>
 
-      {/* Option */}
-      <td className="px-5 py-3">
-        {product.option}
-      </td>
-
-      {/* Variants */}
-      <td className="px-5 py-3 text-center">
-        <span className="inline-flex items-center justify-center min-w-[36px] rounded-full bg-blue-100 text-blue-700 text-sm font-semibold px-3 py-1">
-          {product.variants?.length || 0}
+      {/* ================= VARIANTS ================= */}
+      <td className="px-5 py-4 text-center">
+        <span className="inline-flex items-center justify-center min-w-[38px] h-8 px-3 rounded-full bg-[#F0F6FC] text-[#1C4672] text-xs font-bold">
+          {variantCount}
         </span>
       </td>
 
-      {/* Display */}
-      <td className="px-5 py-3 text-center">
-        <VisibilityToggle
-          isVisible={product.isVisible !== false}
-          onToggle={() =>
-            onVisibilityChange(
-              product.id,
-              !(product.isVisible !== false)
-            )
-          }
-        />
+      {/* ================= DISPLAY ================= */}
+      <td className="px-5 py-4 text-center">
+        <div className="flex justify-center">
+          <VisibilityToggle
+            isVisible={isVisible}
+            onToggle={() =>
+              onVisibilityChange(product.id, !isVisible)
+            }
+          />
+        </div>
       </td>
 
-      {/* Actions */}
-      <td className="px-5 py-3 text-center">
-        <ProductActionMenu
-          product={product}
-          onView={onView}
-          onEdit={onEdit}
-          onDelete={onDelete}
-        />
+      {/* ================= ACTIONS ================= */}
+      <td className="px-6 py-4 text-right">
+        <div className="flex justify-end">
+          <ProductActionMenu
+            product={product}
+            onView={onView}
+            onEdit={onEdit}
+            onDelete={onDelete}
+          />
+        </div>
       </td>
     </tr>
   );
