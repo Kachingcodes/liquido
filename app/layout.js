@@ -2,7 +2,7 @@ import { Lato } from "next/font/google";
 import "./globals.css";
 import { Analytics } from "@vercel/analytics/react"; 
 import { StoreProvider } from "./context/StoreContext";
-
+import { Suspense } from "react";
 
 const lato = Lato({
   subsets: ["latin"],
@@ -21,10 +21,12 @@ export default function RootLayout({ children }) {
       <body
         className={`${lato.className} antialiased`}
       >
-        <StoreProvider>
-          {children}
-          <Analytics/>
-        </StoreProvider>
+        <Suspense fallback={null}>
+          <StoreProvider>
+            {children}
+            <Analytics/>
+          </StoreProvider>
+        </Suspense>
       </body>
     </html>
   );
