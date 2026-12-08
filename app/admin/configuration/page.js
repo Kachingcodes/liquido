@@ -10,9 +10,10 @@ import HomeInfo from "./HomeInfo";
 import HeroInfo from "./storeinfo/HeroInfo";
 import AboutHeroInfo from "./storeinfo/AboutHeroInfo";
 import Adverts from "./Adverts";
+import { RequirePagePermission } from "../components/AccessGuard";
 
 
-export default function Configuration() {
+function ConfigurationContent() {
   const [tab, setTab] = useState("delivery");
 
   const tabs = [
@@ -142,5 +143,17 @@ export default function Configuration() {
         </div>
 
     </div>
+  );
+}
+
+export default function Configuration() {
+  return (
+    <RequirePagePermission
+      moduleKey="configuration"
+      actionKey="view"
+      moduleLabel="Configuration"
+    >
+      <ConfigurationContent />
+    </RequirePagePermission>
   );
 }

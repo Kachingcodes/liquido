@@ -1,18 +1,30 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
+import { recordAuditLog } from "@/lib/audit";
 import { jsonError } from "@/lib/api-helpers";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const { errorResponse } = await requireAdmin();
+  const { errorResponse } = await requirePermission("configuration", "view");
   if (errorResponse) return errorResponse;
 
   try {
     const { rows } = await query(
       "SELECT id, question, answer, active, created_at FROM faqs ORDER BY created_at ASC"
     );
+    await recordAuditLog(null, {
+      actor: adminContext,
+      moduleKey: "configuration",
+      action: "create",
+      targetType: "faq",
+      targetId: rows[0].id,
+      targetLabel: rows[0].question.slice(0, 80),
+      previousValue: null,
+      newValue: { question: rows[0].question, active: Boolean(rows[0].active) },
+    });
+
     return NextResponse.json({
       faqs: rows.map((r) => ({
         id: r.id,
@@ -28,7 +40,10 @@ export async function GET() {
 }
 
 export async function POST(request) {
-  const { errorResponse } = await requireAdmin();
+  const { adminContext, errorResponse } = await requirePermission(
+    "configuration",
+    "create"
+  );
   if (errorResponse) return errorResponse;
 
   try {
@@ -58,6 +73,17 @@ export async function POST(request) {
            RETURNING *`,
           [question, answer, active]
         );
+
+    await recordAuditLog(null, {
+      actor: adminContext,
+      moduleKey: "configuration",
+      action: "create",
+      targetType: "faq",
+      targetId: rows[0].id,
+      targetLabel: rows[0].question.slice(0, 80),
+      previousValue: null,
+      newValue: { question: rows[0].question, active: Boolean(rows[0].active) },
+    });
 
     return NextResponse.json(
       {

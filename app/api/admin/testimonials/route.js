@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
 import { jsonError, mapTestimonialRow } from "@/lib/api-helpers";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const { errorResponse } = await requireAdmin();
+  const { errorResponse } = await requirePermission("testimonials", "view");
   if (errorResponse) return errorResponse;
 
   try {

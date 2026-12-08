@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { query } from "@/lib/db";
 import {
-  getAllowedAdminEmails,
   SESSION_COOKIE_NAME,
   SESSION_MAX_AGE_SECONDS,
   signSessionToken,
@@ -19,14 +18,6 @@ export async function POST(request) {
       return NextResponse.json(
         { success: false, error: "Please enter your email and password." },
         { status: 400 }
-      );
-    }
-
-    const allowedEmails = getAllowedAdminEmails();
-    if (allowedEmails.length > 0 && !allowedEmails.includes(email)) {
-      return NextResponse.json(
-        { success: false, error: "Incorrect email or password." },
-        { status: 401 }
       );
     }
 
@@ -55,6 +46,21 @@ export async function POST(request) {
       email: adminUser.email,
       name: adminUser.name,
     });
+
+    try {
+      await query(
+        `UPDATE admin_users SET last_login_at = NOW() WHERE id = $1`,
+        [adminUser.id]
+      );
+      await query(
+        `INSERT INTO admin_audit_logs
+           (actor_user_id, actor_email, actor_name, module_key, action, target_type, target_id, target_label)
+         VALUES ($1, $2, $3, 'roles_permissions', 'login', 'admin_session', $1, $2)`,
+        [adminUser.id, adminUser.email, adminUser.name || ""]
+      );
+    } catch (auditErr) {
+      console.warn("Non-fatal login audit update failure:", auditErr.message);
+    }
 
     const cookieStore = await cookies();
     cookieStore.set(SESSION_COOKIE_NAME, token, {

@@ -108,62 +108,66 @@ export default function ProductActionMenu({
           </button>
 
           {/* Edit */}
-          <button
-            type="button"
-            onClick={() => handleAction(onEdit)}
-            className="
-              group flex w-full items-center gap-3
-              rounded-lg px-3 py-2.5
-              text-left text-sm font-medium text-gray-700
-              transition-colors
-              hover:bg-gray-50 hover:text-[#1C4672]
-            "
-          >
-            <span
+          {onEdit && (
+            <button
+              type="button"
+              onClick={() => handleAction(onEdit)}
               className="
-                flex h-8 w-8 items-center justify-center
-                rounded-lg bg-gray-100
-                text-gray-500
+                group flex w-full items-center gap-3
+                rounded-lg px-3 py-2.5
+                text-left text-sm font-medium text-gray-700
                 transition-colors
-                group-hover:bg-[#1C4672]/10
-                group-hover:text-[#1C4672]
+                hover:bg-gray-50 hover:text-[#1C4672]
               "
             >
-              <Pencil size={16} />
-            </span>
+              <span
+                className="
+                  flex h-8 w-8 items-center justify-center
+                  rounded-lg bg-gray-100
+                  text-gray-500
+                  transition-colors
+                  group-hover:bg-[#1C4672]/10
+                  group-hover:text-[#1C4672]
+                "
+              >
+                <Pencil size={16} />
+              </span>
 
-            <span>Edit Product</span>
-          </button>
-
-          {/* Divider */}
-          <div className="my-1.5 h-px bg-gray-100" />
+              <span>Edit Product</span>
+            </button>
+          )}
 
           {/* Delete */}
-          <button
-            type="button"
-            onClick={() => handleAction(onDelete)}
-            className="
-              group flex w-full items-center gap-3
-              rounded-lg px-3 py-2.5
-              text-left text-sm font-medium text-red-600
-              transition-colors
-              hover:bg-red-50
-            "
-          >
-            <span
-              className="
-                flex h-8 w-8 items-center justify-center
-                rounded-lg bg-red-50
-                text-red-500
-                transition-colors
-                group-hover:bg-red-100
-              "
-            >
-              <Trash2 size={16} />
-            </span>
+          {onDelete && (
+            <>
+              <div className="my-1.5 h-px bg-gray-100" />
+              <button
+                type="button"
+                onClick={() => handleAction(onDelete)}
+                className="
+                  group flex w-full items-center gap-3
+                  rounded-lg px-3 py-2.5
+                  text-left text-sm font-medium text-red-600
+                  transition-colors
+                  hover:bg-red-50
+                "
+              >
+                <span
+                  className="
+                    flex h-8 w-8 items-center justify-center
+                    rounded-lg bg-red-50
+                    text-red-500
+                    transition-colors
+                    group-hover:bg-red-100
+                  "
+                >
+                  <Trash2 size={16} />
+                </span>
 
-            <span>Delete Product</span>
-          </button>
+                <span>Delete Product</span>
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>

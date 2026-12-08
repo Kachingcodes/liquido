@@ -3,9 +3,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Search, MoreVertical, X } from "lucide-react";
+import { useAdminAuth } from "../context/AdminAuthContext";
 
 
 export default function DeliveryFees() {
+  const { can } = useAdminAuth();
+  const canCreate = can("configuration", "create");
+  const canEdit = can("configuration", "edit");
+  const canDelete = can("configuration", "delete");
 
 const [deliveryFees, setDeliveryFees] = useState([]);
 const [search, setSearch] = useState("");
@@ -154,12 +159,14 @@ return (
 
           </div>
 
-          <button
-            onClick={openAddDrawer}
-            className="flex-1 bg-[#1C4672] hover:bg-[#16395d] text-white rounded-xl transition px-3 py-2"
-          >
-            + Add Location
-          </button>
+          {canCreate && (
+            <button
+              onClick={openAddDrawer}
+              className="flex-1 bg-[#1C4672] hover:bg-[#16395d] text-white rounded-xl transition px-3 py-2"
+            >
+              + Add Location
+            </button>
+          )}
 
         </div>
 
@@ -482,14 +489,16 @@ return (
             {/* Footer */}
             <div className="sticky bottom-0 bg-white border-t p-5 space-y-3">
 
-            <button
-                onClick={handleSave}
-                className="w-full h-12 rounded-xl bg-[#1C4672] text-white font-semibold hover:bg-[#16395d]"
-            >
-                {editingFee ? "Save Changes" : "Add Location"}
-            </button>
+            {(editingFee ? canEdit : canCreate) && (
+              <button
+                  onClick={handleSave}
+                  className="w-full h-12 rounded-xl bg-[#1C4672] text-white font-semibold hover:bg-[#16395d]"
+              >
+                  {editingFee ? "Save Changes" : "Add Location"}
+              </button>
+            )}
 
-            {editingFee && (
+            {editingFee && canDelete && (
                 <button
                 onClick={() => setDeleteModal(true)}
                 className="w-full h-12 rounded-xl border border-red-300 text-red-600 hover:bg-red-50"

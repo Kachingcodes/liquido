@@ -1,8 +1,11 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-import { Bell, Download, Settings } from "lucide-react";
+import { useMemo, useSyncExternalStore } from "react";
+import { Download } from "lucide-react";
 import { Quicksand } from "next/font/google";
+import NotificationBell from "../../components/NotificationBell";
+import { getDashboardAlerts } from "@/lib/notifications";
+import { useAdminAuth } from "../../context/AdminAuthContext";
 
 const quick = Quicksand({
   subsets: ["latin"],
@@ -11,12 +14,33 @@ const quick = Quicksand({
 
 const emptySubscribe = () => () => {};
 
-export default function DashboardHeader({onExport}) {
+export default function DashboardHeader({
+  onExport,
+  orders = [],
+  bulkOrders = [],
+  inquiries = [],
+  testimonials = [],
+  products = [],
+}) {
+  const { user, isSuperAdmin, can } = useAdminAuth();
 
-  const adminEmail = useSyncExternalStore(
+  const storedEmail = useSyncExternalStore(
     emptySubscribe,
     () => localStorage.getItem("adminEmail") || "",
     () => ""
+  );
+  const adminEmail = user?.email || storedEmail;
+
+  const { alerts } = useMemo(
+    () =>
+      getDashboardAlerts({
+        orders,
+        bulkOrders,
+        inquiries,
+        testimonials,
+        products,
+      }),
+    [orders, bulkOrders, inquiries, testimonials, products]
   );
 
   return (
@@ -29,7 +53,7 @@ export default function DashboardHeader({onExport}) {
                 <h1
                 className={`${quick.className} text-2xl md:text-3xl text-[#1C4672]`}
                 >
-                Dashboard
+                {isSuperAdmin ? "Super Admin Dashboard" : "Dashboard"}
                 </h1>
             </div>
 
@@ -42,16 +66,11 @@ export default function DashboardHeader({onExport}) {
         <div className="flex items-center gap-2">
           
           {/* Notifications */}
-          <button
-            type="button"
-            className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 shadow-sm transition hover:bg-gray-50 hover:text-[#1C4672]"
-            aria-label="Notifications"
-          >
-            <Bell size={19} />
-
-            {/* Notification indicator */}
-            <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-red-500" />
-          </button>
+          <NotificationBell
+            alerts={alerts}
+            title="Store Notifications"
+            emptyText="No new orders, messages, reviews, or low-stock alerts."
+          />
 
           {/* Settings */}
           {/* <button
@@ -63,17 +82,19 @@ export default function DashboardHeader({onExport}) {
           </button> */}
 
           {/* Export */}
-          <button
-            type="button"
-            onClick={onExport}
-            className="flex h-11 items-center gap-2 rounded-xl bg-[#1C4672] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#16395d]"
-          >
-            <Download size={17} />
+          {can("dashboard", "export") && (
+            <button
+              type="button"
+              onClick={onExport}
+              className="flex h-11 items-center gap-2 rounded-xl bg-[#1C4672] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#16395d]"
+            >
+              <Download size={17} />
 
-            <span className="hidden sm:inline">
-              Export
-            </span>
-          </button>
+              <span className="hidden sm:inline">
+                Export
+              </span>
+            </button>
+          )}
         </div>
       </div>
 

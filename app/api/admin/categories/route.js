@@ -1,13 +1,19 @@
 import { NextResponse } from "next/server";
 import { withTransaction } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requireAnyPermission, requirePermission } from "@/lib/auth";
+import { recordAuditLog } from "@/lib/audit";
 import { jsonError } from "@/lib/api-helpers";
 import { fetchCategoriesWithOptions } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const { errorResponse } = await requireAdmin();
+  const { errorResponse } = await requireAnyPermission([
+    ["configuration", "view"],
+    ["products", "view"],
+    ["products", "create"],
+    ["products", "edit"],
+  ]);
   if (errorResponse) return errorResponse;
 
   try {
@@ -20,7 +26,10 @@ export async function GET() {
 }
 
 export async function POST(request) {
-  const { errorResponse } = await requireAdmin();
+  const { adminContext, errorResponse } = await requirePermission(
+    "configuration",
+    "create"
+  );
   if (errorResponse) return errorResponse;
 
   try {
@@ -79,12 +88,29 @@ export async function POST(request) {
         });
       }
 
-      return {
+      const createdCategory = {
         id: catRow.id,
         name: catRow.name,
         active: Boolean(catRow.active),
         options: insertedOptions,
       };
+
+      await recordAuditLog(client, {
+        actor: adminContext,
+        moduleKey: "configuration",
+        action: "create",
+        targetType: "category",
+        targetId: createdCategory.id,
+        targetLabel: createdCategory.name,
+        previousValue: null,
+        newValue: {
+          name: createdCategory.name,
+          active: createdCategory.active,
+          optionsCount: insertedOptions.length,
+        },
+      });
+
+      return createdCategory;
     });
 
     return NextResponse.json({ category: created }, { status: 201 });

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { X, ImagePlus, Loader2, Upload } from "lucide-react";
+import { useAdminAuth } from "../../context/AdminAuthContext";
 
 const CLOUD_NAME =
   process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
@@ -9,6 +10,8 @@ const CLOUD_NAME =
 const UPLOAD_PRESET = "liquido_trusted";
 
 export default function TrustedAdvert() {
+  const { can } = useAdminAuth();
+  const canCreate = can("configuration", "create");
   const [existingImages, setExistingImages] = useState([]);
   const [selectedImages, setSelectedImages] = useState([]);
 
@@ -455,49 +458,51 @@ export default function TrustedAdvert() {
 
         {/* SAVE */}
 
-        <div className="flex justify-end mt-5">
+        {canCreate && (
+          <div className="flex justify-end mt-5">
 
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={
-              saving ||
-              selectedImages.length === 0
-            }
-            className="
-              inline-flex
-              items-center
-              gap-2
-              px-5
-              py-2.5
-              rounded-lg
-              bg-black
-              text-white
-              text-sm
-              font-medium
-              transition
-              hover:bg-gray-800
-              disabled:opacity-50
-              disabled:cursor-not-allowed
-            "
-          >
-            {saving ? (
-              <>
-                <Loader2
-                  size={16}
-                  className="animate-spin"
-                />
-                Saving...
-              </>
-            ) : (
-              <>
-                <Upload size={16} />
-                Save Images
-              </>
-            )}
-          </button>
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={
+                saving ||
+                selectedImages.length === 0
+              }
+              className="
+                inline-flex
+                items-center
+                gap-2
+                px-5
+                py-2.5
+                rounded-lg
+                bg-black
+                text-white
+                text-sm
+                font-medium
+                transition
+                hover:bg-gray-800
+                disabled:opacity-50
+                disabled:cursor-not-allowed
+              "
+            >
+              {saving ? (
+                <>
+                  <Loader2
+                    size={16}
+                    className="animate-spin"
+                  />
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <Upload size={16} />
+                  Save Images
+                </>
+              )}
+            </button>
 
-        </div>
+          </div>
+        )}
 
       </div>
 

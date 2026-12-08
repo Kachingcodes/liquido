@@ -19,6 +19,8 @@ import {
   X,
 } from "lucide-react";
 import DeleteConfirm from "./deleteconfirm";
+import { RequirePagePermission } from "../components/AccessGuard";
+import { useAdminAuth } from "../context/AdminAuthContext";
 
 const EmptyState = () => (
   <div className="bg-white rounded-2xl border border-gray-100 py-16 text-center">
@@ -36,7 +38,12 @@ const EmptyState = () => (
   </div>
 );
 
-export default function BulkOrdersPage() {
+function BulkOrdersContent() {
+  const { can } = useAdminAuth();
+  const canEditBulk = can("bulk_orders", "edit");
+  const canApproveBulk = can("bulk_orders", "approve");
+  const canDeleteBulk = can("bulk_orders", "delete");
+
   const [bulkOrders, setBulkOrders] = useState([]);
   const [filter, setFilter] = useState("all");
   const [deleteModal, setDeleteModal] = useState({
@@ -671,14 +678,16 @@ export default function BulkOrdersPage() {
                         <div className="grid grid-cols-1 gap-3">
 
                           <select
+                            disabled={!canApproveBulk}
                             value={order.status || "pending"}
-                            onChange={(e) =>
+                            onChange={(e) => {
+                              if (!canApproveBulk) return;
                               updateStatus(
                                 order.id,
                                 e.target.value
-                              )
-                            }
-                            className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm bg-white outline-none focus:border-[#4C86C4]"
+                              );
+                            }}
+                            className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm bg-white outline-none focus:border-[#4C86C4] disabled:opacity-60 disabled:cursor-not-allowed"
                           >
                             <option value="pending">
                               Pending
@@ -707,53 +716,59 @@ export default function BulkOrdersPage() {
 
                               <input
                                 type="number"
+                                disabled={!canEditBulk}
                                 value={order.price || ""}
-                                onChange={(e) =>
+                                onChange={(e) => {
+                                  if (!canEditBulk) return;
                                   updatePrice(
                                     order.id,
                                     Number(e.target.value)
-                                  )
-                                }
+                                  );
+                                }}
                                 placeholder="₦0"
-                                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:border-[#4C86C4]"
+                                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:border-[#4C86C4] disabled:opacity-60 disabled:cursor-not-allowed"
                               />
 
                             </div>
 
-                            <button
-                              onClick={() =>
-                                togglePaid(
-                                  order.id,
-                                  !order.paid
-                                )
-                              }
-                              className={`flex-1 mt-5 rounded-xl font-semibold text-sm ${
-                                order.paid
-                                  ? "bg-green-600 text-white"
-                                  : "bg-white border border-gray-200 text-gray-600"
-                              }`}
-                            >
-                              {order.paid
-                                ? "✓ Paid"
-                                : "Mark Paid"}
-                            </button>
+                            {canApproveBulk && (
+                              <button
+                                onClick={() =>
+                                  togglePaid(
+                                    order.id,
+                                    !order.paid
+                                  )
+                                }
+                                className={`flex-1 mt-5 rounded-xl font-semibold text-sm ${
+                                  order.paid
+                                    ? "bg-green-600 text-white"
+                                    : "bg-white border border-gray-200 text-gray-600"
+                                }`}
+                              >
+                                {order.paid
+                                  ? "✓ Paid"
+                                  : "Mark Paid"}
+                              </button>
+                            )}
 
                           </div>
 
                         </div>
 
-                        <button
-                          onClick={() =>
-                            setDeleteModal({
-                              open: true,
-                              orderId: order.id,
-                            })
-                          }
-                          className="w-full mt-3 py-3 rounded-xl bg-red-50 text-red-600 font-semibold text-sm flex items-center justify-center gap-2"
-                        >
-                          <Trash2 size={16} />
-                          Delete Booking
-                        </button>
+                        {canDeleteBulk && (
+                          <button
+                            onClick={() =>
+                              setDeleteModal({
+                                open: true,
+                                orderId: order.id,
+                              })
+                            }
+                            className="w-full mt-3 py-3 rounded-xl bg-red-50 text-red-600 font-semibold text-sm flex items-center justify-center gap-2"
+                          >
+                            <Trash2 size={16} />
+                            Delete Booking
+                          </button>
+                        )}
 
                       </div>
 
@@ -854,34 +869,48 @@ export default function BulkOrdersPage() {
 
                         <input
                           type="number"
+                          disabled={!canEditBulk}
                           value={order.price || ""}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            if (!canEditBulk) return;
                             updatePrice(
                               order.id,
                               Number(e.target.value)
-                            )
-                          }
+                            );
+                          }}
                           placeholder="₦"
-                          className="w-24 border border-gray-200 rounded-lg p-2 text-center text-sm outline-none focus:border-[#4C86C4]"
+                          className="w-24 border border-gray-200 rounded-lg p-2 text-center text-sm outline-none focus:border-[#4C86C4] disabled:opacity-60 disabled:cursor-not-allowed"
                         />
 
-                        <button
-                          onClick={() =>
-                            togglePaid(
-                              order.id,
-                              !order.paid
-                            )
-                          }
-                          className={`block mx-auto mt-2 text-[11px] font-semibold ${
-                            order.paid
-                              ? "text-green-600"
-                              : "text-gray-400"
-                          }`}
-                        >
-                          {order.paid
-                            ? "Paid"
-                            : "Unpaid"}
-                        </button>
+                        {canApproveBulk ? (
+                          <button
+                            onClick={() =>
+                              togglePaid(
+                                order.id,
+                                !order.paid
+                              )
+                            }
+                            className={`block mx-auto mt-2 text-[11px] font-semibold ${
+                              order.paid
+                                ? "text-green-600"
+                                : "text-gray-400"
+                            }`}
+                          >
+                            {order.paid
+                              ? "Paid"
+                              : "Unpaid"}
+                          </button>
+                        ) : (
+                          <span
+                            className={`block mx-auto mt-2 text-[11px] font-semibold ${
+                              order.paid
+                                ? "text-green-600"
+                                : "text-gray-400"
+                            }`}
+                          >
+                            {order.paid ? "Paid" : "Unpaid"}
+                          </span>
+                        )}
 
                       </div>
 
@@ -1114,16 +1143,18 @@ export default function BulkOrdersPage() {
                               </label>
 
                               <select
+                                disabled={!canApproveBulk}
                                 value={
                                   order.status || "pending"
                                 }
-                                onChange={(e) =>
+                                onChange={(e) => {
+                                  if (!canApproveBulk) return;
                                   updateStatus(
                                     order.id,
                                     e.target.value
-                                  )
-                                }
-                                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm bg-white outline-none focus:border-[#4C86C4]"
+                                  );
+                                }}
+                                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm bg-white outline-none focus:border-[#4C86C4] disabled:opacity-60 disabled:cursor-not-allowed"
                               >
                                 <option value="pending">
                                   Pending
@@ -1152,49 +1183,55 @@ export default function BulkOrdersPage() {
 
                               <input
                                 type="number"
+                                disabled={!canEditBulk}
                                 value={order.price || ""}
-                                onChange={(e) =>
+                                onChange={(e) => {
+                                  if (!canEditBulk) return;
                                   updatePrice(
                                     order.id,
                                     Number(e.target.value)
-                                  )
-                                }
+                                  );
+                                }}
                                 placeholder="₦0"
-                                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:border-[#4C86C4]"
+                                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:border-[#4C86C4] disabled:opacity-60 disabled:cursor-not-allowed"
                               />
 
                             </div>
 
-                            <button
-                              onClick={() =>
-                                togglePaid(
-                                  order.id,
-                                  !order.paid
-                                )
-                              }
-                              className={`lg:w-36 py-3 rounded-xl text-sm font-semibold ${
-                                order.paid
-                                  ? "bg-green-600 text-white"
-                                  : "bg-gray-100 text-gray-600 hover:bg-green-50 hover:text-green-700"
-                              }`}
-                            >
-                              {order.paid
-                                ? "✓ Paid"
-                                : "Mark Paid"}
-                            </button>
+                            {canApproveBulk && (
+                              <button
+                                onClick={() =>
+                                  togglePaid(
+                                    order.id,
+                                    !order.paid
+                                  )
+                                }
+                                className={`lg:w-36 py-3 rounded-xl text-sm font-semibold ${
+                                  order.paid
+                                    ? "bg-green-600 text-white"
+                                    : "bg-gray-100 text-gray-600 hover:bg-green-50 hover:text-green-700"
+                                }`}
+                              >
+                                {order.paid
+                                  ? "✓ Paid"
+                                  : "Mark Paid"}
+                              </button>
+                            )}
 
-                            <button
-                              onClick={() =>
-                                setDeleteModal({
-                                  open: true,
-                                  orderId: order.id,
-                                })
-                              }
-                              className="lg:w-36 py-3 rounded-xl bg-red-50 text-red-600 text-sm font-semibold flex items-center justify-center gap-2 hover:bg-red-100"
-                            >
-                              <Trash2 size={16} />
-                              Delete
-                            </button>
+                            {canDeleteBulk && (
+                              <button
+                                onClick={() =>
+                                  setDeleteModal({
+                                    open: true,
+                                    orderId: order.id,
+                                  })
+                                }
+                                className="lg:w-36 py-3 rounded-xl bg-red-50 text-red-600 text-sm font-semibold flex items-center justify-center gap-2 hover:bg-red-100"
+                              >
+                                <Trash2 size={16} />
+                                Delete
+                              </button>
+                            )}
 
                           </div>
 
@@ -1234,5 +1271,17 @@ export default function BulkOrdersPage() {
 
       </div>
     </div>
+  );
+}
+
+export default function BulkOrdersPage() {
+  return (
+    <RequirePagePermission
+      moduleKey="bulk_orders"
+      actionKey="view"
+      moduleLabel="Bulk Orders"
+    >
+      <BulkOrdersContent />
+    </RequirePagePermission>
   );
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { query, withTransaction } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
+import { recordAuditLog } from "@/lib/audit";
 import { jsonError, mapOrderRow } from "@/lib/api-helpers";
 
 /**
@@ -39,12 +40,23 @@ async function lockVariantForOrderItem(client, item) {
 }
 
 export async function PATCH(request, { params }) {
-  const { errorResponse } = await requireAdmin();
+  const body = await request.json();
+  const isPaymentChange = typeof body?.paymentStatus === "boolean";
+  const isClientEdit = typeof body?.clientName === "string";
+
+  const { adminContext, errorResponse } = await requirePermission(
+    "orders",
+    isPaymentChange ? "approve" : "edit"
+  );
   if (errorResponse) return errorResponse;
+
+  if (isPaymentChange && isClientEdit) {
+    const editCheck = await requirePermission("orders", "edit");
+    if (editCheck.errorResponse) return editCheck.errorResponse;
+  }
 
   try {
     const { id } = await params;
-    const body = await request.json();
 
     const updatedOrder = await withTransaction(async (client) => {
       const ordRes = await client.query(
@@ -120,6 +132,23 @@ export async function PATCH(request, { params }) {
         [id]
       );
 
+      await recordAuditLog(client, {
+        actor: adminContext,
+        moduleKey: "orders",
+        action: isPaymentChange ? "approve" : "edit",
+        targetType: "store_order",
+        targetId: id,
+        targetLabel: nextClientName || id,
+        previousValue: {
+          clientName: current.client_name,
+          paymentStatus: Boolean(current.payment_status),
+        },
+        newValue: {
+          clientName: nextClientName,
+          paymentStatus: nextPaymentStatus,
+        },
+      });
+
       return mapOrderRow(updRes.rows[0], finalItems.rows);
     });
 
@@ -134,13 +163,31 @@ export async function PATCH(request, { params }) {
 }
 
 export async function DELETE(_request, { params }) {
-  const { errorResponse } = await requireAdmin();
+  const { adminContext, errorResponse } = await requirePermission(
+    "orders",
+    "delete"
+  );
   if (errorResponse) return errorResponse;
 
   try {
     const { id } = await params;
-    const { rowCount } = await query("DELETE FROM store_orders WHERE id = $1", [id]);
-    if (rowCount === 0) return jsonError("Order not found.", 404);
+    const { rows } = await query(
+      "DELETE FROM store_orders WHERE id = $1 RETURNING id, client_name",
+      [id]
+    );
+    if (rows.length === 0) return jsonError("Order not found.", 404);
+
+    await recordAuditLog(null, {
+      actor: adminContext,
+      moduleKey: "orders",
+      action: "delete",
+      targetType: "store_order",
+      targetId: rows[0].id,
+      targetLabel: rows[0].client_name || rows[0].id,
+      previousValue: { clientName: rows[0].client_name },
+      newValue: null,
+    });
+
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("DELETE /api/admin/orders/[id] error:", error.message);

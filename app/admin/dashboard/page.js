@@ -1,6 +1,7 @@
 "use client";
 
 import useDashboardData from "./hooks/useDashboardData";
+import { RequirePagePermission } from "../components/AccessGuard";
 
 import DashboardHeader from "./components/DashboardHeader";
 import DashboardStats from "./components/DashboardStats";
@@ -9,7 +10,7 @@ import PaymentMethods from "./components/PaymentMethods";
 import RecentOrders from "./components/RecentOrders";
 import SalesOverview from "./components/SalesOverview";
 
-export default function DashboardPage() {
+function DashboardContent() {
   const {
     orders,
     bulkOrders,
@@ -45,7 +46,13 @@ export default function DashboardPage() {
       <div className="mx-auto w-full max-w-[1600px] space-y-5 sm:space-y-6">
 
         {/* Header */}
-        <DashboardHeader />
+        <DashboardHeader
+          orders={orders}
+          bulkOrders={bulkOrders}
+          inquiries={inquiries}
+          testimonials={testimonials}
+          products={products}
+        />
 
         {/* Stats */}
         <DashboardStats
@@ -74,5 +81,17 @@ export default function DashboardPage() {
 
       </div>
     </main>
+  );
+}
+
+export default function DashboardPage() {
+  return (
+    <RequirePagePermission
+      moduleKey="dashboard"
+      actionKey="view"
+      moduleLabel="Dashboard"
+    >
+      <DashboardContent />
+    </RequirePagePermission>
   );
 }

@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
 import { jsonError } from "@/lib/api-helpers";
 import { fetchOrdersWithItems } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const { errorResponse } = await requireAdmin();
+  const { errorResponse } = await requirePermission("orders", "view");
   if (errorResponse) return errorResponse;
 
   try {

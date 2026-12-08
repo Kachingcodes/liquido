@@ -3,8 +3,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Search, MoreVertical, X } from "lucide-react";
+import { useAdminAuth } from "../context/AdminAuthContext";
 
 export default function Faqs() {
+  const { can } = useAdminAuth();
+  const canCreate = can("configuration", "create");
+  const canEdit = can("configuration", "edit");
+  const canDelete = can("configuration", "delete");
   const [faqs, setFaqs] = useState([]);
   const [search, setSearch] = useState("");
 
@@ -194,12 +199,14 @@ export default function Faqs() {
                 </h2>
               </div>
 
-              <button
-                onClick={openAddDrawer}
-                className="flex-1 md:flex-none bg-[#1C4672] hover:bg-[#16395d] text-white px-5 py-3 rounded-xl font-semibold transition"
-              >
-                + Add FAQ
-              </button>
+              {canCreate && (
+                <button
+                  onClick={openAddDrawer}
+                  className="flex-1 md:flex-none bg-[#1C4672] hover:bg-[#16395d] text-white px-5 py-3 rounded-xl font-semibold transition"
+                >
+                  + Add FAQ
+                </button>
+              )}
 
             </div>
 
@@ -542,7 +549,7 @@ export default function Faqs() {
 
                 <div className="flex flex-col-reverse sm:flex-row gap-3">
 
-                  {editingFaq && (
+                  {editingFaq && canDelete && (
 
                     <button
                       onClick={()=>setDeleteModal(true)}
@@ -553,14 +560,16 @@ export default function Faqs() {
 
                   )}
 
-                  <button
-                    onClick={handleSave}
-                    className="flex-1 h-12 py-2 rounded-xl bg-[#1C4672] text-white hover:bg-[#16395d]"
-                  >
-                    {editingFaq
-                      ? "Save Changes"
-                      : "Add FAQ"}
-                  </button>
+                  {(editingFaq ? canEdit : canCreate) && (
+                    <button
+                      onClick={handleSave}
+                      className="flex-1 h-12 py-2 rounded-xl bg-[#1C4672] text-white hover:bg-[#16395d]"
+                    >
+                      {editingFaq
+                        ? "Save Changes"
+                        : "Add FAQ"}
+                    </button>
+                  )}
 
                 </div>
 

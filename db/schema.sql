@@ -228,3 +228,62 @@ CREATE TABLE IF NOT EXISTS migration_log (
   notes JSONB NOT NULL DEFAULT '{}'::jsonb,
   migrated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- 16. RBAC roles
+CREATE TABLE IF NOT EXISTS roles (
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  name TEXT NOT NULL CHECK (BTRIM(name) <> ''),
+  slug TEXT NOT NULL UNIQUE,
+  description TEXT NOT NULL DEFAULT '',
+  is_system BOOLEAN NOT NULL DEFAULT FALSE,
+  is_super_admin BOOLEAN NOT NULL DEFAULT FALSE,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_roles_name_lower
+  ON roles (LOWER(BTRIM(name)));
+
+-- 17. RBAC role permissions
+CREATE TABLE IF NOT EXISTS role_permissions (
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  role_id TEXT NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
+  module_key TEXT NOT NULL,
+  action_key TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (role_id, module_key, action_key)
+);
+CREATE INDEX IF NOT EXISTS idx_role_permissions_role_id
+  ON role_permissions(role_id);
+
+-- Additive RBAC extensions on admin_users (safe to run repeatedly)
+ALTER TABLE admin_users
+  ADD COLUMN IF NOT EXISTS role_id TEXT REFERENCES roles(id) ON DELETE SET NULL;
+ALTER TABLE admin_users
+  ADD COLUMN IF NOT EXISTS is_super_admin BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE admin_users
+  ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS idx_admin_users_role_id
+  ON admin_users(role_id);
+
+-- 18. Admin audit trail
+CREATE TABLE IF NOT EXISTS admin_audit_logs (
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  actor_user_id TEXT REFERENCES admin_users(id) ON DELETE SET NULL,
+  actor_email TEXT NOT NULL DEFAULT '',
+  actor_name TEXT NOT NULL DEFAULT '',
+  module_key TEXT NOT NULL,
+  action TEXT NOT NULL,
+  target_type TEXT NOT NULL,
+  target_id TEXT,
+  target_label TEXT NOT NULL DEFAULT '',
+  previous_value JSONB,
+  new_value JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_admin_audit_logs_created_at
+  ON admin_audit_logs(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_admin_audit_logs_module_key
+  ON admin_audit_logs(module_key);
+CREATE INDEX IF NOT EXISTS idx_admin_audit_logs_actor_user_id
+  ON admin_audit_logs(actor_user_id);

@@ -2,6 +2,7 @@
 import { useState, useEffect, useSyncExternalStore } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import AdminSidebar from "./AdminSidebar";
+import { AdminAuthProvider } from "./context/AdminAuthContext";
 import { Menu, X, Sun, Moon } from "lucide-react";
 import { Toaster } from "react-hot-toast";
 
@@ -39,6 +40,7 @@ export default function AdminLayout({ children }) {
 
 
   return (
+    <AdminAuthProvider>
     <div className="flex min-h-screen bg-white md:bg-gray-100 dark:bg-neutral-900 transition-colors duration-300">
 
       {/* ─── Desktop Sidebar ─────────────────────── */}
@@ -121,5 +123,6 @@ export default function AdminLayout({ children }) {
 
       </main>
     </div>
+    </AdminAuthProvider>
   );
 }

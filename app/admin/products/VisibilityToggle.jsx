@@ -2,14 +2,17 @@
 
 export default function VisibilityToggle({
   isVisible = true,
+  disabled = false,
   onToggle,
 }) {
   return (
     <button
-      onClick={onToggle}
+      type="button"
+      disabled={disabled}
+      onClick={disabled ? undefined : onToggle}
       className={`relative inline-flex h-7 w-14 items-center rounded-full transition-colors duration-300 ${
         isVisible ? "bg-green-600" : "bg-gray-300"
-      }`}
+      } ${disabled ? "opacity-55 cursor-not-allowed" : "cursor-pointer"}`}
     >
       <span
         className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform duration-300 ${

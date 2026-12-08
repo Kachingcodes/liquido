@@ -7,6 +7,7 @@ import {
   Loader2,
   Save,
 } from "lucide-react";
+import { useAdminAuth } from "../../context/AdminAuthContext";
 
 const CLOUD_NAME =
   process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
@@ -14,6 +15,8 @@ const CLOUD_NAME =
 const UPLOAD_PRESET = "liquido_page";
 
 export default function ChooseInfo() {
+  const { can } = useAdminAuth();
+  const canEdit = can("configuration", "edit");
   const [fields, setFields] = useState([
     "",
     "",
@@ -517,48 +520,50 @@ export default function ChooseInfo() {
           SAVE
       ======================================== */}
 
-      <div className="flex justify-end">
+      {canEdit && (
+        <div className="flex justify-end">
 
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={saving}
-          className="
-            inline-flex
-            items-center
-            gap-2
-            px-5
-            py-2.5
-            rounded-lg
-            bg-black
-            text-white
-            text-sm
-            font-medium
-            hover:bg-gray-800
-            transition
-            disabled:opacity-50
-            disabled:cursor-not-allowed
-          "
-        >
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={saving}
+            className="
+              inline-flex
+              items-center
+              gap-2
+              px-5
+              py-2.5
+              rounded-lg
+              bg-black
+              text-white
+              text-sm
+              font-medium
+              hover:bg-gray-800
+              transition
+              disabled:opacity-50
+              disabled:cursor-not-allowed
+            "
+          >
 
-          {saving ? (
-            <>
-              <Loader2
-                size={16}
-                className="animate-spin"
-              />
-              Saving...
-            </>
-          ) : (
-            <>
-              <Save size={16} />
-              Save Changes
-            </>
-          )}
+            {saving ? (
+              <>
+                <Loader2
+                  size={16}
+                  className="animate-spin"
+                />
+                Saving...
+              </>
+            ) : (
+              <>
+                <Save size={16} />
+                Save Changes
+              </>
+            )}
 
-        </button>
+          </button>
 
-      </div>
+        </div>
+      )}
 
       {/* ========================================
           MESSAGE

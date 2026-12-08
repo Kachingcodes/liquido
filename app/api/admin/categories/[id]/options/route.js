@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
+import { recordAuditLog } from "@/lib/audit";
 import { jsonError } from "@/lib/api-helpers";
 
 export async function POST(request, { params }) {
-  const { errorResponse } = await requireAdmin();
+  const { adminContext, errorResponse } = await requirePermission(
+    "configuration",
+    "manage"
+  );
   if (errorResponse) return errorResponse;
 
   try {
@@ -30,6 +34,17 @@ export async function POST(request, { params }) {
        RETURNING *`,
       [categoryId, name, active, active]
     );
+
+    await recordAuditLog(null, {
+      actor: adminContext,
+      moduleKey: "configuration",
+      action: "manage",
+      targetType: "category_option",
+      targetId: rows[0].id,
+      targetLabel: rows[0].name,
+      previousValue: null,
+      newValue: { categoryId, name: rows[0].name, active: Boolean(rows[0].active) },
+    });
 
     return NextResponse.json(
       {

@@ -3,8 +3,14 @@ import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Search, MoreVertical, X, Plus,
   Pencil, Trash2 } from "lucide-react";
+import { useAdminAuth } from "../context/AdminAuthContext";
 
 export default function Categories() {
+  const { can } = useAdminAuth();
+  const canCreate = can("configuration", "create");
+  const canEdit = can("configuration", "edit");
+  const canDelete = can("configuration", "delete");
+  const canManageOptions = can("configuration", "manage");
   const [categories, setCategories] = useState([]);
   const [search, setSearch] = useState("");
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
@@ -334,12 +340,14 @@ const categoryOptions = currentCategory?.options || [];
                 </h2>
               </div>
 
-              <button
-                onClick={openAddCategory}
-                className="flex-1 md:flex-none bg-[#1C4672] hover:bg-[#16395d] text-white px-5 py-3 rounded-xl font-semibold transition"
-              >
-                + Add Category
-              </button>
+              {canCreate && (
+                <button
+                  onClick={openAddCategory}
+                  className="flex-1 md:flex-none bg-[#1C4672] hover:bg-[#16395d] text-white px-5 py-3 rounded-xl font-semibold transition"
+                >
+                  + Add Category
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -608,13 +616,15 @@ const categoryOptions = currentCategory?.options || [];
                       </div>
 
                       {editingCategory ? (
-                        <button
-                          onClick={openAddOption}
-                          className="flex items-center gap-2 bg-[#1C4672] text-white px-4 py-2 rounded-xl"
-                        >
-                          <Plus size={16} />
-                          {/* Add Option */}
-                        </button>
+                        canManageOptions && (
+                          <button
+                            onClick={openAddOption}
+                            className="flex items-center gap-2 bg-[#1C4672] text-white px-4 py-2 rounded-xl"
+                          >
+                            <Plus size={16} />
+                            {/* Add Option */}
+                          </button>
+                        )
                       ) : (
                         <button
                           onClick={addOptionField}
@@ -650,22 +660,26 @@ const categoryOptions = currentCategory?.options || [];
                             </div>
 
                             <div className="flex gap-2">
-                              <button
-                                onClick={() => openEditOption(option)}
-                                className="p-2 rounded-lg hover:bg-gray-100"
-                              >
-                                <Pencil size={16} />
-                              </button>
+                              {canManageOptions && (
+                                <button
+                                  onClick={() => openEditOption(option)}
+                                  className="p-2 rounded-lg hover:bg-gray-100"
+                                >
+                                  <Pencil size={16} />
+                                </button>
+                              )}
 
-                              <button
-                                onClick={() => {
-                                  setEditingOption(option);
-                                  setDeleteOptionModal(true);
-                                }}
-                                className="p-2 rounded-lg hover:bg-red-50 text-red-600"
-                              >
-                                <Trash2 size={16} />
-                              </button>
+                              {canDelete && (
+                                <button
+                                  onClick={() => {
+                                    setEditingOption(option);
+                                    setDeleteOptionModal(true);
+                                  }}
+                                  className="p-2 rounded-lg hover:bg-red-50 text-red-600"
+                                >
+                                  <Trash2 size={16} />
+                                </button>
+                              )}
                             </div>
                           </div>
                         ))}
@@ -746,7 +760,7 @@ const categoryOptions = currentCategory?.options || [];
 
                   <div className="flex flex-col-reverse sm:flex-row gap-3 pt-6 border-t mt-8">
 
-                    {editingCategory && (
+                    {editingCategory && canDelete && (
                       <button
                         onClick={() => setDeleteCategoryModal(true)}
                         className="flex-1 h-12 rounded-xl bg-red-600 text-white hover:bg-red-700"
@@ -755,12 +769,14 @@ const categoryOptions = currentCategory?.options || [];
                       </button>
                     )}
 
-                    <button
-                      onClick={saveCategory}
-                      className="flex-1 h-12 rounded-xl bg-[#1C4672] text-white hover:bg-[#16395d]"
-                    >
-                      {editingCategory ? "Save Changes" : "Add Category"}
-                    </button>
+                    {(editingCategory ? canEdit : canCreate) && (
+                      <button
+                        onClick={saveCategory}
+                        className="flex-1 h-12 rounded-xl bg-[#1C4672] text-white hover:bg-[#16395d]"
+                      >
+                        {editingCategory ? "Save Changes" : "Add Category"}
+                      </button>
+                    )}
 
                   </div>
                 </div>

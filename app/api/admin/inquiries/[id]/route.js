@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
+import { recordAuditLog } from "@/lib/audit";
 import { jsonError, mapInquiryRow } from "@/lib/api-helpers";
 
 export async function PATCH(request, { params }) {
-  const { errorResponse } = await requireAdmin();
+  const { adminContext, errorResponse } = await requirePermission(
+    "inquiries",
+    "edit"
+  );
   if (errorResponse) return errorResponse;
 
   try {
@@ -34,6 +38,17 @@ export async function PATCH(request, { params }) {
       [id, nextStatus, nextAnswer]
     );
 
+    await recordAuditLog(null, {
+      actor: adminContext,
+      moduleKey: "inquiries",
+      action: "edit",
+      targetType: "inquiry",
+      targetId: id,
+      targetLabel: cur.email || cur.name || id,
+      previousValue: { status: cur.status },
+      newValue: { status: nextStatus },
+    });
+
     return NextResponse.json({ inquiry: mapInquiryRow(rows[0]) });
   } catch (error) {
     console.error("PATCH /api/admin/inquiries/[id] error:", error.message);
@@ -42,13 +57,31 @@ export async function PATCH(request, { params }) {
 }
 
 export async function DELETE(_request, { params }) {
-  const { errorResponse } = await requireAdmin();
+  const { adminContext, errorResponse } = await requirePermission(
+    "inquiries",
+    "delete"
+  );
   if (errorResponse) return errorResponse;
 
   try {
     const { id } = await params;
-    const { rowCount } = await query("DELETE FROM inquiries WHERE id = $1", [id]);
-    if (rowCount === 0) return jsonError("Inquiry not found.", 404);
+    const { rows } = await query(
+      "DELETE FROM inquiries WHERE id = $1 RETURNING id, email, name",
+      [id]
+    );
+    if (rows.length === 0) return jsonError("Inquiry not found.", 404);
+
+    await recordAuditLog(null, {
+      actor: adminContext,
+      moduleKey: "inquiries",
+      action: "delete",
+      targetType: "inquiry",
+      targetId: rows[0].id,
+      targetLabel: rows[0].email || rows[0].name || rows[0].id,
+      previousValue: { email: rows[0].email, name: rows[0].name },
+      newValue: null,
+    });
+
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("DELETE /api/admin/inquiries/[id] error:", error.message);

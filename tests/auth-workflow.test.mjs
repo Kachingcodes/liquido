@@ -42,8 +42,9 @@ function collectJsFiles(dirPath, results = []) {
 
 ensureLocalEnvLoaded();
 
-test("hashPassword and verifyPassword support scrypt verification and reject invalid inputs", async () => {
+test("hashPassword and verifyPassword support scrypt and bcrypt hashes and reject invalid inputs", async () => {
   const { hashPassword, verifyPassword } = await import("../lib/password.js");
+  const { default: bcrypt } = await import("bcryptjs");
 
   const hash = hashPassword("StrongPass#2026");
   assert.ok(hash.includes(":"), "Expected salt:hash format");
@@ -51,6 +52,10 @@ test("hashPassword and verifyPassword support scrypt verification and reject inv
   assert.equal(verifyPassword("WrongPass#2026", hash), false);
   assert.equal(verifyPassword("StrongPass#2026", "malformed-hash"), false);
   assert.throws(() => hashPassword("short"), /at least 8 characters/);
+
+  const bcryptHash = bcrypt.hashSync("BcryptPass#2026", 10);
+  assert.equal(verifyPassword("BcryptPass#2026", bcryptHash), true);
+  assert.equal(verifyPassword("WrongPass#2026", bcryptHash), false);
 });
 
 test("signSessionToken and verifySessionToken roundtrip valid JWT and reject tampered tokens", async () => {
@@ -134,4 +139,60 @@ test("Pricing parser/formatter and per-product minimum quantity validation handl
   assert.equal(checkFail.valid, false);
   assert.equal(checkFail.violations.length, 1);
   assert.match(checkFail.violations[0].message, /at least 3 units of Soda/);
+});
+
+test("Notification alert builders flag low stock <= 2 units and aggregate dashboard orders, bulk orders, inquiries, and reviews", async () => {
+  const { getLowStockAlerts, getDashboardAlerts } = await import(
+    "../lib/notifications.js"
+  );
+
+  const products = [
+    {
+      id: "p1",
+      name: "Sprite",
+      variants: [
+        { variantId: "v1", volume: "50cl", packSize: "12", stock: 2 },
+        { variantId: "v2", volume: "1L", packSize: "6", stock: 5 },
+      ],
+    },
+    {
+      id: "p2",
+      name: "Nirvana",
+      variants: [{ variantId: "v3", volume: "75cl", packSize: "", stock: 0 }],
+    },
+  ];
+
+  const stockAlerts = getLowStockAlerts(products);
+  assert.equal(stockAlerts.length, 2);
+  assert.equal(stockAlerts[0].stock, 0);
+  assert.equal(stockAlerts[0].severity, "critical");
+  assert.equal(stockAlerts[1].stock, 2);
+  assert.equal(stockAlerts[1].severity, "warning");
+
+  const dash = getDashboardAlerts({
+    products,
+    orders: [
+      { id: "101", paymentStatus: false, total: 5000, location: "Ikeja" },
+      { id: "102", paymentStatus: true, total: 3000, location: "Ogba" },
+    ],
+    bulkOrders: [
+      { id: "b1", name: "Ada", status: "new", eventType: "Wedding", location: "Lekki" },
+      { id: "b2", name: "Obi", status: "completed" },
+    ],
+    inquiries: [
+      { id: "m1", name: "Zara", type: "ContactMsg", status: "new", message: "Hi" },
+      { id: "m2", name: "Tunde", type: "ContactMsg", status: "read", message: "Done" },
+    ],
+    testimonials: [
+      { id: "t1", name: "Kachi", approved: false, rating: 5, review: "Great!" },
+      { id: "t2", name: "Lynn", approved: true, rating: 5, review: "Nice" },
+    ],
+  });
+
+  assert.equal(dash.counts.lowStock, 2);
+  assert.equal(dash.counts.orders, 1);
+  assert.equal(dash.counts.bulkOrders, 1);
+  assert.equal(dash.counts.inquiries, 1);
+  assert.equal(dash.counts.testimonials, 1);
+  assert.equal(dash.counts.total, 6);
 });

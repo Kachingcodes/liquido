@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Lock, Mail, Loader2 } from "lucide-react";
 import Image from "next/image";
+import { ADMIN_MODULES, hasPermission } from "@/lib/permissions";
 
 
 export default function AdminLogin() {
@@ -55,8 +56,25 @@ export default function AdminLogin() {
       // Refresh the router so the server sees the new cookie
       router.refresh();
 
-      // Go to dashboard
-      router.push("/admin/dashboard");
+      let targetHref = "/admin/dashboard";
+      try {
+        const meRes = await fetch("/api/admin/me", { cache: "no-store" });
+        if (meRes.ok) {
+          const meData = await meRes.json();
+          const firstPermitted = ADMIN_MODULES.find(
+            (mod) =>
+              mod.key !== "audit_logs" &&
+              hasPermission(meData.user, mod.key, "view")
+          );
+          if (firstPermitted) {
+            targetHref = firstPermitted.href;
+          }
+        }
+      } catch {
+        // default to /admin/dashboard
+      }
+
+      router.push(targetHref);
     } catch {
       setError("Unable to sign in. Please try again.");
     } finally {

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
+import { recordAuditLog } from "@/lib/audit";
 import { jsonError } from "@/lib/api-helpers";
 
 export const dynamic = "force-dynamic";
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
 const ALLOWED_KEYS = new Set(["settings", "home_info", "about_info"]);
 
 export async function GET(_request, { params }) {
-  const { errorResponse } = await requireAdmin();
+  const { errorResponse } = await requirePermission("configuration", "view");
   if (errorResponse) return errorResponse;
 
   try {
@@ -36,7 +37,10 @@ export async function GET(_request, { params }) {
 }
 
 export async function PUT(request, { params }) {
-  const { errorResponse } = await requireAdmin();
+  const { adminContext, errorResponse } = await requirePermission(
+    "configuration",
+    "edit"
+  );
   if (errorResponse) return errorResponse;
 
   try {
@@ -61,6 +65,17 @@ export async function PUT(request, { params }) {
        RETURNING key, data, updated_at`,
       [key, JSON.stringify(body)]
     );
+
+    await recordAuditLog(null, {
+      actor: adminContext,
+      moduleKey: "configuration",
+      action: "edit",
+      targetType: "site_config",
+      targetId: key,
+      targetLabel: `site_config:${key}`,
+      previousValue: null,
+      newValue: { updatedKeys: Object.keys(body) },
+    });
 
     return NextResponse.json({
       key: rows[0].key,

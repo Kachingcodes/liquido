@@ -1,22 +1,34 @@
 import { NextResponse } from "next/server";
 import { query, withTransaction } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
+import { recordAuditLog } from "@/lib/audit";
 import { jsonError, mapProductRow } from "@/lib/api-helpers";
 
 export async function PATCH(request, { params }) {
-  const { errorResponse } = await requireAdmin();
+  const body = await request.json();
+  const isVisibilityOnly =
+    typeof body?.isVisible === "boolean" &&
+    body.name === undefined &&
+    body.variants === undefined;
+
+  const { adminContext, errorResponse } = await requirePermission(
+    "products",
+    isVisibilityOnly ? "manage" : "edit"
+  );
   if (errorResponse) return errorResponse;
 
   try {
     const { id } = await params;
-    const body = await request.json();
 
     // Fast path: visibility toggle only
-    if (
-      typeof body?.isVisible === "boolean" &&
-      body.name === undefined &&
-      body.variants === undefined
-    ) {
+    if (isVisibilityOnly) {
+      const prevRes = await query(
+        `SELECT id, name, is_visible FROM products WHERE id = $1 LIMIT 1`,
+        [id]
+      );
+      if (prevRes.rows.length === 0) return jsonError("Product not found.", 404);
+      const prev = prevRes.rows[0];
+
       const { rows } = await query(
         `UPDATE products
          SET is_visible = $2, updated_at = NOW()
@@ -24,7 +36,18 @@ export async function PATCH(request, { params }) {
          RETURNING id, is_visible`,
         [id, body.isVisible]
       );
-      if (rows.length === 0) return jsonError("Product not found.", 404);
+
+      await recordAuditLog(null, {
+        actor: adminContext,
+        moduleKey: "products",
+        action: "manage",
+        targetType: "product",
+        targetId: prev.id,
+        targetLabel: prev.name,
+        previousValue: { isVisible: Boolean(prev.is_visible) },
+        newValue: { isVisible: Boolean(rows[0].is_visible) },
+      });
+
       return NextResponse.json({ id: rows[0].id, isVisible: rows[0].is_visible });
     }
 
@@ -178,10 +201,28 @@ export async function PATCH(request, { params }) {
         );
       }
 
-      return mapProductRow(
+      const mapped = mapProductRow(
         { ...prodRes.rows[0], category_name: catSnap, option_name: optSnap },
         upsertedVariants
       );
+
+      await recordAuditLog(client, {
+        actor: adminContext,
+        moduleKey: "products",
+        action: "edit",
+        targetType: "product",
+        targetId: mapped.id,
+        targetLabel: mapped.name,
+        previousValue: null,
+        newValue: {
+          name: mapped.name,
+          isVisible: mapped.isVisible,
+          minOrderQty: mapped.minOrderQty,
+          variantCount: upsertedVariants.length,
+        },
+      });
+
+      return mapped;
     });
 
     return NextResponse.json({ product: updated });
@@ -192,13 +233,31 @@ export async function PATCH(request, { params }) {
 }
 
 export async function DELETE(_request, { params }) {
-  const { errorResponse } = await requireAdmin();
+  const { adminContext, errorResponse } = await requirePermission(
+    "products",
+    "delete"
+  );
   if (errorResponse) return errorResponse;
 
   try {
     const { id } = await params;
-    const { rowCount } = await query("DELETE FROM products WHERE id = $1", [id]);
-    if (rowCount === 0) return jsonError("Product not found.", 404);
+    const { rows } = await query(
+      "DELETE FROM products WHERE id = $1 RETURNING id, name",
+      [id]
+    );
+    if (rows.length === 0) return jsonError("Product not found.", 404);
+
+    await recordAuditLog(null, {
+      actor: adminContext,
+      moduleKey: "products",
+      action: "delete",
+      targetType: "product",
+      targetId: rows[0].id,
+      targetLabel: rows[0].name || rows[0].id,
+      previousValue: { name: rows[0].name },
+      newValue: null,
+    });
+
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("DELETE /api/admin/products/[id] error:", error.message);

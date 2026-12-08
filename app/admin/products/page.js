@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { getLowStockAlerts } from "@/lib/notifications";
 
 import { Quicksand } from "next/font/google";
 import FilterBar from "./FilterBar";
@@ -10,6 +11,8 @@ import DeleteModal from "./DeleteModal";
 import ProductTable from "./ProductTable";
 import ProductMobileCard from "./ProductMobileCard";
 import toast, { Toaster } from "react-hot-toast";
+import { RequirePagePermission } from "../components/AccessGuard";
+import { useAdminAuth } from "../context/AdminAuthContext";
 
 
 
@@ -18,7 +21,12 @@ const quick = Quicksand({
   weight: ["700"],
 });
 
-export default function ProductsPage() {
+function ProductsContent() {
+  const { can } = useAdminAuth();
+  const canCreate = can("products", "create");
+  const canEdit = can("products", "edit");
+  const canDelete = can("products", "delete");
+  const canManageVisibility = can("products", "manage");
   const [products, setProducts] = useState([]);
   const [filteredProducts, setFilteredProducts] = useState([]);
 
@@ -59,6 +67,11 @@ export default function ProductsPage() {
   useEffect(() => {
     fetchProducts();
   }, []);
+
+  const lowStockAlerts = useMemo(
+    () => getLowStockAlerts(products),
+    [products]
+  );
 
   // ================= FILTER =================
 
@@ -190,7 +203,9 @@ return (
       {/* Filter */}
       <FilterBar
         onFilterChange={handleFilterChange}
-        onAddClick={handleAddProduct}
+        onAddClick={canCreate ? handleAddProduct : undefined}
+        lowStockAlerts={lowStockAlerts}
+        onSelectLowStockProduct={canEdit ? handleEditProduct : handleViewProduct}
       />
 
       {/* Mobile */}
@@ -198,9 +213,9 @@ return (
         loading={loading}
         products={filteredProducts}
         onView={handleViewProduct}
-        onEdit={handleEditProduct}
-        onDelete={setDeleteProduct}
-        onVisibilityChange={handleVisibilityChange}
+        onEdit={canEdit ? handleEditProduct : undefined}
+        onDelete={canDelete ? setDeleteProduct : undefined}
+        onVisibilityChange={canManageVisibility ? handleVisibilityChange : undefined}
       />
 
       {/* Desktop */}
@@ -208,9 +223,9 @@ return (
         loading={loading}
         products={filteredProducts}
         onView={handleViewProduct}
-        onEdit={handleEditProduct}
-        onDelete={setDeleteProduct}
-        onVisibilityChange={handleVisibilityChange}
+        onEdit={canEdit ? handleEditProduct : undefined}
+        onDelete={canDelete ? setDeleteProduct : undefined}
+        onVisibilityChange={canManageVisibility ? handleVisibilityChange : undefined}
       />
     </div>
 
@@ -251,4 +266,16 @@ return (
     )}
   </div>
 );
+}
+
+export default function ProductsPage() {
+  return (
+    <RequirePagePermission
+      moduleKey="products"
+      actionKey="view"
+      moduleLabel="Products"
+    >
+      <ProductsContent />
+    </RequirePagePermission>
+  );
 }

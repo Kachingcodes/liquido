@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { getPool, withTransaction } from "../lib/db.js";
+import { ensureRbacBootstrapped } from "../lib/rbac.js";
 
 const EXPECTED_TABLES = [
   "admin_users",
@@ -18,6 +19,9 @@ const EXPECTED_TABLES = [
   "site_config",
   "trusted_adverts",
   "migration_log",
+  "roles",
+  "role_permissions",
+  "admin_audit_logs",
 ];
 
 const FORBIDDEN_STATEMENT_PATTERN =
@@ -132,7 +136,8 @@ async function main() {
     );
   }
 
-  console.log("Schema applied and verified cleanly.");
+  await ensureRbacBootstrapped({ force: true });
+  console.log("Schema applied and RBAC Super Admin bootstrap verified cleanly.");
 }
 
 main()

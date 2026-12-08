@@ -1,8 +1,11 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { useAdminAuth } from "../../context/AdminAuthContext";
 
 const DistanceInfo = () => {
+  const { can } = useAdminAuth();
+  const canEdit = can("configuration", "edit");
   const [description, setDescription] = useState("");
 
   // Existing Cloudinary images
@@ -477,31 +480,33 @@ const DistanceInfo = () => {
           SAVE
       ======================================== */}
 
-      <div className="flex justify-end">
+      {canEdit && (
+        <div className="flex justify-end">
 
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={saving}
-          className="
-            px-6
-            py-3
-            rounded-lg
-            bg-[#4C86C4]
-            hover:bg-[#1C4672]
-            text-white
-            font-semibold
-            transition
-            disabled:opacity-50
-            disabled:cursor-not-allowed
-          "
-        >
-          {saving
-            ? "Saving..."
-            : "Save Distance Information"}
-        </button>
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={saving}
+            className="
+              px-6
+              py-3
+              rounded-lg
+              bg-[#4C86C4]
+              hover:bg-[#1C4672]
+              text-white
+              font-semibold
+              transition
+              disabled:opacity-50
+              disabled:cursor-not-allowed
+            "
+          >
+            {saving
+              ? "Saving..."
+              : "Save Distance Information"}
+          </button>
 
-      </div>
+        </div>
+      )}
 
     </div>
   );

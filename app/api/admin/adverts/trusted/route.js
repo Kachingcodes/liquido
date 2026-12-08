@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
+import { recordAuditLog } from "@/lib/audit";
 import { jsonError } from "@/lib/api-helpers";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const { errorResponse } = await requireAdmin();
+  const { errorResponse } = await requirePermission("configuration", "view");
   if (errorResponse) return errorResponse;
 
   try {
@@ -32,7 +33,10 @@ export async function GET() {
 }
 
 export async function POST(request) {
-  const { errorResponse } = await requireAdmin();
+  const { adminContext, errorResponse } = await requirePermission(
+    "configuration",
+    "create"
+  );
   if (errorResponse) return errorResponse;
 
   try {
@@ -63,6 +67,20 @@ export async function POST(request) {
           [publicId, secureUrl, originalFilename]
         );
 
+    await recordAuditLog(null, {
+      actor: adminContext,
+      moduleKey: "configuration",
+      action: "create",
+      targetType: "trusted_advert",
+      targetId: rows[0].id,
+      targetLabel: rows[0].original_filename || rows[0].public_id,
+      previousValue: null,
+      newValue: {
+        publicId: rows[0].public_id,
+        originalFilename: rows[0].original_filename,
+      },
+    });
+
     return NextResponse.json(
       {
         image: {
@@ -82,7 +100,10 @@ export async function POST(request) {
 }
 
 export async function DELETE(request) {
-  const { errorResponse } = await requireAdmin();
+  const { adminContext, errorResponse } = await requirePermission(
+    "configuration",
+    "delete"
+  );
   if (errorResponse) return errorResponse;
 
   try {
@@ -90,10 +111,23 @@ export async function DELETE(request) {
     const id = url.searchParams.get("id");
     if (!id) return jsonError("Image id is required.", 400);
 
-    const { rowCount } = await query("DELETE FROM trusted_adverts WHERE id = $1", [
-      id,
-    ]);
-    if (rowCount === 0) return jsonError("Image not found.", 404);
+    const { rows } = await query(
+      "DELETE FROM trusted_adverts WHERE id = $1 RETURNING id, original_filename, public_id",
+      [id]
+    );
+    if (rows.length === 0) return jsonError("Image not found.", 404);
+
+    await recordAuditLog(null, {
+      actor: adminContext,
+      moduleKey: "configuration",
+      action: "delete",
+      targetType: "trusted_advert",
+      targetId: rows[0].id,
+      targetLabel: rows[0].original_filename || rows[0].public_id,
+      previousValue: { publicId: rows[0].public_id },
+      newValue: null,
+    });
+
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("DELETE /api/admin/adverts/trusted error:", error.message);

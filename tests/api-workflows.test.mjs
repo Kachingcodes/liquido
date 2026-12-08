@@ -124,20 +124,80 @@ test("Unauthenticated admin endpoints reject requests with 401 and /admin redire
   assert.equal(badLoginRes.status, 401);
 });
 
+test("POST /api/sessionLogin authenticates active Neon admin_users (scrypt & bcrypt) without requiring ADMIN_EMAILS whitelist", async () => {
+  const { query } = await import("../lib/db.js");
+  const { hashPassword } = await import("../lib/password.js");
+  const { default: bcrypt } = await import("bcryptjs");
+
+  const suffix = Date.now().toString(36);
+  const scryptEmail = `test-scrypt-${suffix}@liquido.com`;
+  const bcryptEmail = `test-bcrypt-${suffix}@liquido.com`;
+  const scryptId = `test-adm-scrypt-${suffix}`;
+  const bcryptId = `test-adm-bcrypt-${suffix}`;
+
+  try {
+    await query(
+      `INSERT INTO admin_users (id, email, password_hash, name, is_active)
+       VALUES ($1, $2, $3, 'Test Scrypt Admin', TRUE),
+              ($4, $5, $6, 'Test Bcrypt Admin', TRUE)`,
+      [
+        scryptId,
+        scryptEmail,
+        hashPassword("ScryptSecret#1"),
+        bcryptId,
+        bcryptEmail,
+        bcrypt.hashSync("BcryptSecret#1", 10),
+      ]
+    );
+
+    const r1 = await fetch(`${BASE_URL}/api/sessionLogin`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: scryptEmail, password: "ScryptSecret#1" }),
+    });
+    assert.equal(r1.status, 200);
+    const j1 = await r1.json();
+    assert.equal(j1.success, true);
+    assert.equal(j1.user.email, scryptEmail);
+
+    const r2 = await fetch(`${BASE_URL}/api/sessionLogin`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: bcryptEmail, password: "BcryptSecret#1" }),
+    });
+    assert.equal(r2.status, 200);
+    const j2 = await r2.json();
+    assert.equal(j2.success, true);
+    assert.equal(j2.user.email, bcryptEmail);
+  } finally {
+    await query("DELETE FROM admin_audit_logs WHERE actor_user_id = ANY($1) OR target_id = ANY($1)", [[scryptId, bcryptId]]);
+    await query("DELETE FROM admin_users WHERE id = ANY($1)", [[scryptId, bcryptId]]);
+  }
+});
+
 test("Full HTTP workflow: catalog CRUD -> order checkout -> atomic payment stock decrement -> cleanup", async () => {
   const { signSessionToken, SESSION_COOKIE_NAME } = await import(
     "../lib/session-token.js"
   );
   const { query } = await import("../lib/db.js");
+  const { hashPassword } = await import("../lib/password.js");
+
+  const suffix = Date.now().toString(36);
+  const testAdminId = `test-admin-http-${suffix}`;
+  const testAdminEmail = `test-admin-http-${suffix}@liquido.com`;
+
+  await query(
+    `INSERT INTO admin_users (id, email, password_hash, name, is_active, is_super_admin, role_id)
+     VALUES ($1, $2, $3, 'HTTP Test Admin', TRUE, TRUE, 'role-super-admin')`,
+    [testAdminId, testAdminEmail, hashPassword("TestPass#2026")]
+  );
 
   const token = await signSessionToken({
-    sub: "test-admin-http",
-    email: "adminkachi@liquido.com",
+    sub: testAdminId,
+    email: testAdminEmail,
     name: "HTTP Test Admin",
   });
   const authCookie = `${SESSION_COOKIE_NAME}=${token}`;
-
-  const suffix = Date.now().toString(36);
   const catId = `test-http-cat-${suffix}`;
   const prodId = `test-http-prod-${suffix}`;
   const varId = `test-http-var-${suffix}`;
@@ -286,6 +346,11 @@ test("Full HTTP workflow: catalog CRUD -> order checkout -> atomic payment stock
     await query("DELETE FROM store_orders WHERE id = ANY($1)", [[orderId, failOrderId]]);
     await query("DELETE FROM products WHERE id = $1", [prodId]);
     await query("DELETE FROM categories WHERE id = $1", [catId]);
+    await query("DELETE FROM admin_audit_logs WHERE actor_user_id = $1 OR target_id = ANY($2)", [
+      testAdminId,
+      [faqId, orderId, failOrderId, prodId, catId, testAdminId],
+    ]);
+    await query("DELETE FROM admin_users WHERE id = $1", [testAdminId]);
   }
 });
 
@@ -294,15 +359,24 @@ test("Minimum purchase rules & server-side price validation across products, Her
     "../lib/session-token.js"
   );
   const { query } = await import("../lib/db.js");
+  const { hashPassword } = await import("../lib/password.js");
+
+  const suffix = Date.now().toString(36);
+  const testAdminId = `test-admin-mp-${suffix}`;
+  const testAdminEmail = `test-admin-mp-${suffix}@liquido.com`;
+
+  await query(
+    `INSERT INTO admin_users (id, email, password_hash, name, is_active, is_super_admin, role_id)
+     VALUES ($1, $2, $3, 'Min Price Test Admin', TRUE, TRUE, 'role-super-admin')`,
+    [testAdminId, testAdminEmail, hashPassword("TestPass#2026")]
+  );
 
   const token = await signSessionToken({
-    sub: "test-admin-min-price",
-    email: "adminkachi@liquido.com",
+    sub: testAdminId,
+    email: testAdminEmail,
     name: "Min Price Test Admin",
   });
   const authCookie = `${SESSION_COOKIE_NAME}=${token}`;
-
-  const suffix = Date.now().toString(36);
   const catId = `test-mp-cat-${suffix}`;
   const prodAId = `test-mp-prod-a-${suffix}`;
   const varAId = `test-mp-var-a-${suffix}`;
@@ -490,5 +564,10 @@ test("Minimum purchase rules & server-side price validation across products, Her
     await query("DELETE FROM store_orders WHERE id = ANY($1)", [[orderValidId, orderHeroId]]);
     await query("DELETE FROM products WHERE id = ANY($1)", [[prodAId, prodBId]]);
     await query("DELETE FROM categories WHERE id = $1", [catId]);
+    await query("DELETE FROM admin_audit_logs WHERE actor_user_id = $1 OR target_id = ANY($2)", [
+      testAdminId,
+      [prodAId, prodBId, catId, testAdminId],
+    ]);
+    await query("DELETE FROM admin_users WHERE id = $1", [testAdminId]);
   }
 });

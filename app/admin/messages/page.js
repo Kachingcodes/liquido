@@ -20,8 +20,15 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import moment from "moment";
 import toast from "react-hot-toast";
+import { RequirePagePermission } from "../components/AccessGuard";
+import { useAdminAuth } from "../context/AdminAuthContext";
 
-const AdminMessages = () => {
+const AdminMessagesContent = () => {
+  const { can } = useAdminAuth();
+  const canEditInquiry = can("inquiries", "edit");
+  const canExportInquiry = can("inquiries", "export");
+  const canDeleteInquiry = can("inquiries", "delete");
+
   const [inquiries, setInquiries] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -315,13 +322,15 @@ const AdminMessages = () => {
             </div>
           </div>
 
-          <button
-            onClick={handleExportCSV}
-            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#1C4672] text-white text-sm font-semibold hover:bg-[#4C86C4] transition"
-          >
-            <Download size={17} />
-            Export CSV
-          </button>
+          {canExportInquiry && (
+            <button
+              onClick={handleExportCSV}
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#1C4672] text-white text-sm font-semibold hover:bg-[#4C86C4] transition"
+            >
+              <Download size={17} />
+              Export CSV
+            </button>
+          )}
 
         </div>
 
@@ -866,7 +875,7 @@ const AdminMessages = () => {
 
                               <div className="flex flex-wrap gap-2">
 
-                                {isNew && (
+                                {isNew && canEditInquiry && (
                                   <button
                                     onClick={() =>
                                       markAsRead(item.id)
@@ -878,15 +887,17 @@ const AdminMessages = () => {
                                   </button>
                                 )}
 
-                                <button
-                                  onClick={() =>
-                                    confirmDelete(item.id)
-                                  }
-                                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-red-50 text-red-500 text-xs font-semibold hover:bg-red-100 transition"
-                                >
-                                  <Trash2 size={15} />
-                                  Delete
-                                </button>
+                                {canDeleteInquiry && (
+                                  <button
+                                    onClick={() =>
+                                      confirmDelete(item.id)
+                                    }
+                                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-red-50 text-red-500 text-xs font-semibold hover:bg-red-100 transition"
+                                  >
+                                    <Trash2 size={15} />
+                                    Delete
+                                  </button>
+                                )}
 
                               </div>
 
@@ -1013,4 +1024,14 @@ const AdminMessages = () => {
   );
 };
 
-export default AdminMessages;
+export default function AdminMessages() {
+  return (
+    <RequirePagePermission
+      moduleKey="inquiries"
+      actionKey="view"
+      moduleLabel="Inquiries"
+    >
+      <AdminMessagesContent />
+    </RequirePagePermission>
+  );
+}

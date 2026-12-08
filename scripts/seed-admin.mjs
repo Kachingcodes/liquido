@@ -19,6 +19,8 @@ function parseArgs(argv) {
       i += 1;
     } else if (token === "--list") {
       args.list = true;
+    } else if (token === "--super-admin") {
+      args.superAdmin = true;
     }
   }
   return args;
@@ -69,20 +71,26 @@ async function main() {
 
   const name = (args.name || "Liquido Admin").trim();
   const passwordHash = hashPassword(password);
+  const superFlag = Boolean(args.superAdmin);
 
   const upsertSql = `
-    INSERT INTO admin_users (email, password_hash, name, is_active, updated_at)
-    VALUES ($1, $2, $3, TRUE, NOW())
+    INSERT INTO admin_users (email, password_hash, name, is_active, is_super_admin, role_id, updated_at)
+    VALUES ($1, $2, $3, TRUE, $4, CASE WHEN $4 THEN 'role-super-admin' ELSE NULL END, NOW())
     ON CONFLICT (LOWER(email))
     DO UPDATE SET
       password_hash = EXCLUDED.password_hash,
       name = CASE WHEN EXCLUDED.name <> '' THEN EXCLUDED.name ELSE admin_users.name END,
       is_active = TRUE,
+      is_super_admin = admin_users.is_super_admin OR EXCLUDED.is_super_admin,
+      role_id = CASE
+        WHEN EXCLUDED.is_super_admin THEN 'role-super-admin'
+        ELSE admin_users.role_id
+      END,
       updated_at = NOW()
-    RETURNING id, email, name, is_active, updated_at
+    RETURNING id, email, name, is_active, is_super_admin, role_id, updated_at
   `;
 
-  const result = await query(upsertSql, [email, passwordHash, name]);
+  const result = await query(upsertSql, [email, passwordHash, name, superFlag]);
   console.log("Admin user saved:", {
     id: result.rows[0].id,
     email: result.rows[0].email,

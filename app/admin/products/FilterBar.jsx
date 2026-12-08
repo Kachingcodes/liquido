@@ -1,9 +1,15 @@
 "use client";
 
 import React, { useState } from "react";
-import { Search, Bell, Plus, RotateCcw } from "lucide-react";
+import { Search, Plus, RotateCcw } from "lucide-react";
+import NotificationBell from "../components/NotificationBell";
 
-const FilterBar = ({ onFilterChange, onAddClick }) => {
+const FilterBar = ({
+  onFilterChange,
+  onAddClick,
+  lowStockAlerts = [],
+  onSelectLowStockProduct,
+}) => {
   const [searchTerm, setSearchTerm] = useState("");
 
   const handleSearchChange = (value) => {
@@ -66,9 +72,16 @@ const FilterBar = ({ onFilterChange, onAddClick }) => {
           {/* ================= ACTIONS ================= */}
           <div className="flex items-center gap-3">
             {/* Notifications */}
-            <button
-              type="button"
-              className="
+            <NotificationBell
+              alerts={lowStockAlerts}
+              title="Low Stock Alerts"
+              emptyText="All products have healthy stock (more than 2 units remaining)."
+              onAlertClick={(alert) => {
+                if (alert?.product && typeof onSelectLowStockProduct === "function") {
+                  onSelectLowStockProduct(alert.product);
+                }
+              }}
+              buttonClassName="
                 relative
                 h-12
                 w-12
@@ -85,13 +98,7 @@ const FilterBar = ({ onFilterChange, onAddClick }) => {
                 hover:border-[#8FC0F4]/40
                 transition
               "
-              aria-label="Notifications"
-            >
-              <Bell size={19} />
-
-              {/* Notification indicator */}
-              <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-red-500 border-2 border-white" />
-            </button>
+            />
 
             {/* Reset */}
             <button
@@ -121,31 +128,33 @@ const FilterBar = ({ onFilterChange, onAddClick }) => {
             </button>
 
             {/* Add Product */}
-            <button
-              type="button"
-              onClick={onAddClick}
-              className="
-                h-12
-                px-5
-                rounded-xl
-                bg-[#1C4672]
-                text-white
-                text-sm
-                font-semibold
-                flex
-                items-center
-                justify-center
-                gap-2
-                shadow-sm
-                hover:bg-[#16395d]
-                hover:shadow-md
-                transition
-              "
-            >
-              <Plus size={18} />
+            {onAddClick && (
+              <button
+                type="button"
+                onClick={onAddClick}
+                className="
+                  h-12
+                  px-5
+                  rounded-xl
+                  bg-[#1C4672]
+                  text-white
+                  text-sm
+                  font-semibold
+                  flex
+                  items-center
+                  justify-center
+                  gap-2
+                  shadow-sm
+                  hover:bg-[#16395d]
+                  hover:shadow-md
+                  transition
+                "
+              >
+                <Plus size={18} />
 
-              <span>Add Product</span>
-            </button>
+                <span>Add Product</span>
+              </button>
+            )}
           </div>
         </div>
       </div>

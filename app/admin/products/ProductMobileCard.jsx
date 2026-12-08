@@ -196,8 +196,9 @@ export default function ProductMobileCard({
 
                     <VisibilityToggle
                       isVisible={isVisible}
+                      disabled={!onVisibilityChange}
                       onToggle={() =>
-                        onVisibilityChange(
+                        onVisibilityChange?.(
                           product.id,
                           !isVisible
                         )

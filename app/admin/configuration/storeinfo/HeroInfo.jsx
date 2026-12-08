@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { CldImage } from "next-cloudinary";
 import { toast } from "react-hot-toast";
 import { normalizeMinOrderQty, parsePrice } from "@/lib/pricing";
+import { useAdminAuth } from "../../context/AdminAuthContext";
 
 const createEmptySlide = () => ({
   id: crypto.randomUUID(),
@@ -31,6 +32,8 @@ const emptyForm = {
 };
 
 export default function HeroStoreInfo() {
+  const { can } = useAdminAuth();
+  const canEdit = can("configuration", "edit");
   const [form, setForm] = useState(emptyForm);
   const [original, setOriginal] = useState(emptyForm);
   const [loading, setLoading] = useState(true);
@@ -567,14 +570,16 @@ function addSlide() {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={addSlide}
-            disabled={form.slides.length >= 4}
-            className="rounded-xl bg-[#1C4672] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#4C86C4] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            + Add Slide
-          </button>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={addSlide}
+              disabled={form.slides.length >= 4}
+              className="rounded-xl bg-[#1C4672] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#4C86C4] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              + Add Slide
+            </button>
+          )}
 
         </div>
 
@@ -861,17 +866,19 @@ function addSlide() {
           SAVE BUTTON
       ====================================================== */}
 
-      <div className="flex justify-end">
+      {canEdit && (
+        <div className="flex justify-end">
 
-        <button
-          type="button"
-          onClick={saveChanges}
-          className="rounded-xl bg-[#1C4672] px-6 py-3 font-medium text-white transition hover:bg-blue-700"
-        >
-          Update Hero Section
-        </button>
+          <button
+            type="button"
+            onClick={saveChanges}
+            className="rounded-xl bg-[#1C4672] px-6 py-3 font-medium text-white transition hover:bg-blue-700"
+          >
+            Update Hero Section
+          </button>
 
-      </div>
+        </div>
+      )}
 
     </div>
   );

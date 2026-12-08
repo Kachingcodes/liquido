@@ -19,8 +19,15 @@ import {
 } from "lucide-react";
 
 import toast from "react-hot-toast";
+import { RequirePagePermission } from "../components/AccessGuard";
+import { useAdminAuth } from "../context/AdminAuthContext";
 
-const TestimonialsPage = () => {
+const TestimonialsContent = () => {
+  const { can } = useAdminAuth();
+  const canApprove = can("testimonials", "approve");
+  const canManageVisibility = can("testimonials", "manage");
+  const canDelete = can("testimonials", "delete");
+
   const [testimonials, setTestimonials] = useState([]);
   const [loading, setLoading] = useState(true);
   const [testimonialToDelete, setTestimonialToDelete] = useState(null);
@@ -630,12 +637,13 @@ const TestimonialsPage = () => {
 
                         <button
                           type="button"
-                          disabled={!testimonial.approved}
-                          onClick={() =>
+                          disabled={!testimonial.approved || !canManageVisibility}
+                          onClick={() => {
+                            if (!canManageVisibility) return;
                             handleVisibilityToggle(
                               testimonial
-                            )
-                          }
+                            );
+                          }}
                           className={`
                             relative
                             w-12
@@ -644,7 +652,7 @@ const TestimonialsPage = () => {
                             transition-all
                             duration-200
                             ${
-                              testimonial.approved
+                              testimonial.approved && canManageVisibility
                                 ? testimonial.isVisible
                                   ? "bg-[#1C4672] cursor-pointer"
                                   : "bg-gray-300 cursor-pointer"
@@ -911,12 +919,13 @@ const TestimonialsPage = () => {
 
                   <button
                     type="button"
-                    disabled={!testimonial.approved}
-                    onClick={() =>
+                    disabled={!testimonial.approved || !canManageVisibility}
+                    onClick={() => {
+                      if (!canManageVisibility) return;
                       handleVisibilityToggle(
                         testimonial
-                      )
-                    }
+                      );
+                    }}
                     className={`
                       relative
                       w-12
@@ -925,7 +934,7 @@ const TestimonialsPage = () => {
                       transition-all
                       duration-200
                       ${
-                        testimonial.approved
+                        testimonial.approved && canManageVisibility
                           ? testimonial.isVisible
                             ? "bg-[#1C4672]"
                             : "bg-gray-300"
@@ -1060,36 +1069,38 @@ const TestimonialsPage = () => {
 
           {/* DELETE */}
 
-          <button
-            type="button"
-            onClick={() => {
-            const testimonial = testimonials.find(
-                (item) => item.id === menuOpen
-            );
+          {canDelete && (
+            <button
+              type="button"
+              onClick={() => {
+              const testimonial = testimonials.find(
+                  (item) => item.id === menuOpen
+              );
 
-            if (testimonial) {
-                setTestimonialToDelete(testimonial);
-            }
+              if (testimonial) {
+                  setTestimonialToDelete(testimonial);
+              }
 
-            setMenuOpen(null);
-            }}
-            className="
-              w-full
-              flex
-              items-center
-              gap-3
-              px-4
-              py-2.5
-              text-sm
-              text-red-600
-              hover:bg-red-50
-              transition
-            "
-          >
-            <Trash2 size={15} />
+              setMenuOpen(null);
+              }}
+              className="
+                w-full
+                flex
+                items-center
+                gap-3
+                px-4
+                py-2.5
+                text-sm
+                text-red-600
+                hover:bg-red-50
+                transition
+              "
+            >
+              <Trash2 size={15} />
 
-            Delete
-          </button>
+              Delete
+            </button>
+          )}
 
         </div>
 
@@ -1334,80 +1345,82 @@ const TestimonialsPage = () => {
 
             {/* ACTIONS */}
 
-            <div className="border-t p-4 sm:p-5 shrink-0">
+            {canApprove && (
+              <div className="border-t p-4 sm:p-5 shrink-0">
 
-              <div className="flex flex-col sm:flex-row gap-3">
+                <div className="flex flex-col sm:flex-row gap-3">
 
-                {/* REJECT */}
+                  {/* REJECT */}
 
-                <button
-                  type="button"
-                  onClick={handleReject}
-                  disabled={updating}
-                  className="
-                    w-full
-                    sm:flex-1
-                    flex
-                    items-center
-                    justify-center
-                    gap-2
-                    border
-                    border-red-200
-                    text-red-600
-                    hover:bg-red-50
-                    disabled:opacity-50
-                    disabled:cursor-not-allowed
-                    font-semibold
-                    py-3
-                    rounded-xl
-                    transition
-                  "
-                >
-                  <Ban size={17} />
+                  <button
+                    type="button"
+                    onClick={handleReject}
+                    disabled={updating}
+                    className="
+                      w-full
+                      sm:flex-1
+                      flex
+                      items-center
+                      justify-center
+                      gap-2
+                      border
+                      border-red-200
+                      text-red-600
+                      hover:bg-red-50
+                      disabled:opacity-50
+                      disabled:cursor-not-allowed
+                      font-semibold
+                      py-3
+                      rounded-xl
+                      transition
+                    "
+                  >
+                    <Ban size={17} />
 
-                  Reject
-                </button>
+                    Reject
+                  </button>
 
-                {/* ACCEPT */}
+                  {/* ACCEPT */}
 
-                <button
-                  type="button"
-                  onClick={handleApprove}
-                  disabled={updating}
-                  className="
-                    w-full
-                    sm:flex-1
-                    flex
-                    items-center
-                    justify-center
-                    gap-2
-                    bg-[#1C4672]
-                    hover:bg-[#4C86C4]
-                    disabled:bg-gray-400
-                    disabled:cursor-not-allowed
-                    text-white
-                    font-semibold
-                    py-3
-                    rounded-xl
-                    transition
-                  "
-                >
+                  <button
+                    type="button"
+                    onClick={handleApprove}
+                    disabled={updating}
+                    className="
+                      w-full
+                      sm:flex-1
+                      flex
+                      items-center
+                      justify-center
+                      gap-2
+                      bg-[#1C4672]
+                      hover:bg-[#4C86C4]
+                      disabled:bg-gray-400
+                      disabled:cursor-not-allowed
+                      text-white
+                      font-semibold
+                      py-3
+                      rounded-xl
+                      transition
+                    "
+                  >
 
-                  {updating ? (
-                    <Loader2
-                      size={17}
-                      className="animate-spin"
-                    />
-                  ) : (
-                    <Check size={17} />
-                  )}
+                    {updating ? (
+                      <Loader2
+                        size={17}
+                        className="animate-spin"
+                      />
+                    ) : (
+                      <Check size={17} />
+                    )}
 
-                  Accept
-                </button>
+                    Accept
+                  </button>
+
+                </div>
 
               </div>
-
-            </div>
+            )}
 
           </div>
 
@@ -1576,4 +1589,14 @@ const TestimonialsPage = () => {
   );
 };
 
-export default TestimonialsPage;
+export default function TestimonialsPage() {
+  return (
+    <RequirePagePermission
+      moduleKey="testimonials"
+      actionKey="view"
+      moduleLabel="Testimonials"
+    >
+      <TestimonialsContent />
+    </RequirePagePermission>
+  );
+}

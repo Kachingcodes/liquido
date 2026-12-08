@@ -94,8 +94,9 @@ export default function ProductRow({
         <div className="flex justify-center">
           <VisibilityToggle
             isVisible={isVisible}
+            disabled={!onVisibilityChange}
             onToggle={() =>
-              onVisibilityChange(product.id, !isVisible)
+              onVisibilityChange?.(product.id, !isVisible)
             }
           />
         </div>

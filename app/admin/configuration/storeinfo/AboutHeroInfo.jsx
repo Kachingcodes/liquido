@@ -28,6 +28,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import toast from "react-hot-toast";
+import { useAdminAuth } from "../../context/AdminAuthContext";
 
 /* ============================================================
    CLOUDINARY CONFIG
@@ -118,6 +119,8 @@ const DEFAULT_DATA = {
 ============================================================ */
 
 const AboutHeroInfo = () => {
+  const { can } = useAdminAuth();
+  const canEdit = can("configuration", "edit");
   const fileInputRef = useRef(null);
 
   const [formData, setFormData] = useState(DEFAULT_DATA);
@@ -979,20 +982,22 @@ const AboutHeroInfo = () => {
           SAVE BAR
       ======================================================== */}
 
-      <div className="sticky bottom-0 bg-white/95 backdrop-blur border-t border-gray-200 px-6 md:px-8 py-4 rounded-b-2xl flex justify-end">
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={saving}
-          className="flex items-center justify-center gap-2 px-7 py-3 rounded-xl bg-[#1C4672] text-white font-semibold hover:bg-[#4C86C4] transition disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <Save size={18} />
+      {canEdit && (
+        <div className="sticky bottom-0 bg-white/95 backdrop-blur border-t border-gray-200 px-6 md:px-8 py-4 rounded-b-2xl flex justify-end">
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={saving}
+            className="flex items-center justify-center gap-2 px-7 py-3 rounded-xl bg-[#1C4672] text-white font-semibold hover:bg-[#4C86C4] transition disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <Save size={18} />
 
-          {saving
-            ? "Saving About Section..."
-            : "Save About Section"}
-        </button>
-      </div>
+            {saving
+              ? "Saving About Section..."
+              : "Save About Section"}
+          </button>
+        </div>
+      )}
     </div>
   );
 };

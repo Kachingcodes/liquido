@@ -23,6 +23,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Quicksand } from "next/font/google";
 import DeleteOrderModal from "./DeleteOrderModal";
 import toast, { Toaster } from "react-hot-toast";
+import { RequirePagePermission } from "../components/AccessGuard";
+import { useAdminAuth } from "../context/AdminAuthContext";
 
 const quick = Quicksand({
   subsets: ["latin"],
@@ -57,7 +59,12 @@ const formatMoney = (value) => {
    PAGE
 ========================================================= */
 
-export default function AdminOrdersPage() {
+function AdminOrdersContent() {
+  const { can } = useAdminAuth();
+  const canEditOrder = can("orders", "edit");
+  const canApproveOrder = can("orders", "approve");
+  const canDeleteOrder = can("orders", "delete");
+
   /* =======================================================
      DATA
   ======================================================= */
@@ -1171,11 +1178,13 @@ export default function AdminOrdersPage() {
 
                     <input
                       type="text"
+                      disabled={!canEditOrder}
                       value={
                         selectedOrder.clientName ??
                         ""
                       }
                       onChange={(e) => {
+                        if (!canEditOrder) return;
                         const value =
                           e.target.value;
 
@@ -1196,14 +1205,15 @@ export default function AdminOrdersPage() {
                               : prev
                         );
                       }}
-                      onBlur={(e) =>
+                      onBlur={(e) => {
+                        if (!canEditOrder) return;
                         handleClientNameBlur(
                           selectedOrder.firestoreId,
                           e.target.value
-                        )
-                      }
+                        );
+                      }}
                       placeholder="Customer name"
-                      className="w-full border border-gray-200 bg-gray-50 rounded-xl px-4 py-3 text-sm outline-none focus:bg-white focus:border-[#4C86C4] focus:ring-2 focus:ring-[#8FC0F4]/20 transition"
+                      className="w-full border border-gray-200 bg-gray-50 rounded-xl px-4 py-3 text-sm outline-none focus:bg-white focus:border-[#4C86C4] focus:ring-2 focus:ring-[#8FC0F4]/20 transition disabled:opacity-60 disabled:cursor-not-allowed"
                     />
 
                   </section>
@@ -1232,12 +1242,14 @@ export default function AdminOrdersPage() {
                     </div>
 
                     <select
+                      disabled={!canApproveOrder}
                       value={
                         selectedOrder.paymentStatus
                           ? "paid"
                           : "unpaid"
                       }
                       onChange={(e) => {
+                        if (!canApproveOrder) return;
                         const isPaid =
                           e.target.value ===
                           "paid";
@@ -1264,7 +1276,7 @@ export default function AdminOrdersPage() {
                           isPaid
                         );
                       }}
-                      className={`w-full border rounded-xl px-4 py-3 text-sm font-semibold outline-none transition ${
+                      className={`w-full border rounded-xl px-4 py-3 text-sm font-semibold outline-none transition disabled:opacity-60 disabled:cursor-not-allowed ${
                         selectedOrder.paymentStatus
                           ? "border-green-200 bg-green-50 text-green-700"
                           : "border-red-200 bg-red-50 text-red-700"
@@ -1508,24 +1520,26 @@ export default function AdminOrdersPage() {
 
               {/* DRAWER FOOTER */}
 
-              <div className="border-t bg-white p-4">
+              {canDeleteOrder && (
+                <div className="border-t bg-white p-4">
 
-                <button
-                  onClick={() => {
-                    setOrderToDelete(
-                      selectedOrder
-                    );
+                  <button
+                    onClick={() => {
+                      setOrderToDelete(
+                        selectedOrder
+                      );
 
-                    setDeleteModalOpen(true);
-                  }}
-                  className="w-full h-11 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 border border-red-100 font-semibold text-sm flex items-center justify-center gap-2 transition"
-                >
-                  <Trash2 size={17} />
+                      setDeleteModalOpen(true);
+                    }}
+                    className="w-full h-11 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 border border-red-100 font-semibold text-sm flex items-center justify-center gap-2 transition"
+                  >
+                    <Trash2 size={17} />
 
-                  Delete Order
-                </button>
+                    Delete Order
+                  </button>
 
-              </div>
+                </div>
+              )}
 
             </motion.div>
           </>
@@ -1549,5 +1563,17 @@ export default function AdminOrdersPage() {
         onConfirm={handleDeleteOrder}
       />
     </div>
+  );
+}
+
+export default function AdminOrdersPage() {
+  return (
+    <RequirePagePermission
+      moduleKey="orders"
+      actionKey="view"
+      moduleLabel="Regular Orders"
+    >
+      <AdminOrdersContent />
+    </RequirePagePermission>
   );
 }

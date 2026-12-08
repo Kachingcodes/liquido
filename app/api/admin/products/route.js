@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { withTransaction } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
+import { recordAuditLog } from "@/lib/audit";
 import { jsonError, mapProductRow } from "@/lib/api-helpers";
 import { fetchProductsWithVariants } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const { errorResponse } = await requireAdmin();
+  const { errorResponse } = await requirePermission("products", "view");
   if (errorResponse) return errorResponse;
 
   try {
@@ -20,7 +21,10 @@ export async function GET() {
 }
 
 export async function POST(request) {
-  const { errorResponse } = await requireAdmin();
+  const { adminContext, errorResponse } = await requirePermission(
+    "products",
+    "create"
+  );
   if (errorResponse) return errorResponse;
 
   try {
@@ -155,10 +159,28 @@ export async function POST(request) {
         insertedVariants.push(varRes.rows[0]);
       }
 
-      return mapProductRow(
+      const resultProduct = mapProductRow(
         { ...prodRow, category_name: catSnap, option_name: optSnap },
         insertedVariants
       );
+
+      await recordAuditLog(client, {
+        actor: adminContext,
+        moduleKey: "products",
+        action: "create",
+        targetType: "product",
+        targetId: resultProduct.id,
+        targetLabel: resultProduct.name,
+        previousValue: null,
+        newValue: {
+          name: resultProduct.name,
+          isVisible: resultProduct.isVisible,
+          minOrderQty: resultProduct.minOrderQty,
+          variantCount: insertedVariants.length,
+        },
+      });
+
+      return resultProduct;
     });
 
     return NextResponse.json({ product: created }, { status: 201 });
