@@ -1,11 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { db } from "../../../firebase/firebase";
-import { collection, getDocs,
-  deleteDoc, updateDoc,
-  doc, query, orderBy,
-} from "firebase/firestore";
 
 import { Quicksand } from "next/font/google";
 import FilterBar from "./FilterBar";
@@ -44,17 +39,13 @@ export default function ProductsPage() {
     setLoading(true);
 
     try {
-      const q = query(
-        collection(db, "products"),
-        orderBy("name", "asc")
-      );
+      const res = await fetch("/api/admin/products", { cache: "no-store" });
+      if (!res.ok) {
+        throw new Error("Failed to fetch products");
+      }
 
-      const snapshot = await getDocs(q);
-
-      const data = snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      }));
+      const payload = await res.json();
+      const data = Array.isArray(payload.products) ? payload.products : [];
 
       setProducts(data);
       setFilteredProducts(data);
@@ -108,9 +99,14 @@ export default function ProductsPage() {
     if (!deleteProduct) return;
 
     try {
-      await deleteDoc(
-        doc(db, "products", deleteProduct.id)
-      );
+      const res = await fetch(`/api/admin/products/${deleteProduct.id}`, {
+        method: "DELETE",
+      });
+
+      if (!res.ok) {
+        const payload = await res.json().catch(() => ({}));
+        throw new Error(payload.error || "Failed to delete product.");
+      }
 
       setDeleteProduct(null);
 
@@ -126,9 +122,15 @@ const handleVisibilityChange = async (
   visible
 ) => {
   try {
-    await updateDoc(doc(db, "products", id), {
-      isVisible: visible,
+    const res = await fetch(`/api/admin/products/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isVisible: visible }),
     });
+
+    if (!res.ok) {
+      throw new Error("Failed to update product visibility");
+    }
 
     setProducts((prev) =>
       prev.map((product) =>

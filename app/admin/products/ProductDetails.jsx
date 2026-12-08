@@ -141,7 +141,7 @@ const ProductDetails = ({ product, onClose }) => {
             </div>
 
             {/* Product summary */}
-            <div className="grid grid-cols-2 border-t border-gray-100">
+            <div className="grid grid-cols-3 border-t border-gray-100">
               <div className="p-4 text-center border-r border-gray-100">
                 <p className="text-xs text-gray-400 uppercase font-semibold">
                   Variants
@@ -152,7 +152,7 @@ const ProductDetails = ({ product, onClose }) => {
                 </p>
               </div>
 
-              <div className="p-4 text-center">
+              <div className="p-4 text-center border-r border-gray-100">
                 <p className="text-xs text-gray-400 uppercase font-semibold">
                   Stock
                 </p>
@@ -163,6 +163,18 @@ const ProductDetails = ({ product, onClose }) => {
                       total + Number(variant.stock || 0),
                     0
                   )}
+                </p>
+              </div>
+
+              <div className="p-4 text-center">
+                <p className="text-xs text-gray-400 uppercase font-semibold">
+                  Min Order
+                </p>
+
+                <p className="text-xl font-bold text-[#1C4672] mt-1">
+                  {Number(product.minOrderQty || 1) > 1
+                    ? `${product.minOrderQty} units`
+                    : "1 unit"}
                 </p>
               </div>
             </div>

@@ -2,13 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { X, ImagePlus, Loader2, Upload } from "lucide-react";
-import {
-  collection,
-  addDoc,
-  getDocs,
-  serverTimestamp,
-} from "firebase/firestore";
-import { db } from "../../../../firebase/firebase";
 
 const CLOUD_NAME =
   process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
@@ -33,21 +26,15 @@ export default function TrustedAdvert() {
     try {
       setLoadingImages(true);
 
-      const trustedCollection = collection(
-        db,
-        "store_info",
-        "adverts",
-        "trusted"
-      );
+      const res = await fetch("/api/admin/adverts/trusted", {
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        throw new Error("Failed to load trusted advert images");
+      }
 
-      const snapshot = await getDocs(trustedCollection);
-
-      const images = snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      }));
-
-      setExistingImages(images);
+      const data = await res.json();
+      setExistingImages(Array.isArray(data.images) ? data.images : []);
     } catch (error) {
       console.error(
         "Error fetching trusted advert images:",
@@ -166,25 +153,26 @@ export default function TrustedAdvert() {
       setSaving(true);
       setMessage("");
 
-      const trustedCollection = collection(
-        db,
-        "store_info",
-        "adverts",
-        "trusted"
-      );
-
       for (const image of selectedImages) {
         // Upload to Cloudinary
         const uploadedImage =
           await uploadToCloudinary(image.file);
 
-        // Save to Firestore
-        await addDoc(trustedCollection, {
-          publicId: uploadedImage.public_id,
-          secureUrl: uploadedImage.secure_url,
-          originalFilename: image.file.name,
-          createdAt: serverTimestamp(),
+        // Save to PostgreSQL
+        const saveRes = await fetch("/api/admin/adverts/trusted", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            publicId: uploadedImage.public_id,
+            secureUrl: uploadedImage.secure_url,
+            originalFilename: image.file.name,
+          }),
         });
+
+        if (!saveRes.ok) {
+          const errPayload = await saveRes.json().catch(() => ({}));
+          throw new Error(errPayload.error || "Failed to save trusted image.");
+        }
       }
 
       // Clean up local previews

@@ -4,11 +4,6 @@ import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Quicksand } from "next/font/google";
 import { Droplet } from "lucide-react";
-import {
-  doc,
-  getDoc,
-} from "firebase/firestore";
-import { db } from "../../firebase/firebase";
 
 const quick = Quicksand({
   subsets: ["latin"],
@@ -26,20 +21,10 @@ const ChooseUs = () => {
   useEffect(() => {
     const fetchChooseInfo = async () => {
       try {
-        const homeInfoRef = doc(
-          db,
-          "store_info",
-          "home_info"
-        );
-
-        const snapshot = await getDoc(homeInfoRef);
-
-        if (snapshot.exists()) {
-          const data = snapshot.data();
-
-          setChooseInfo(
-            data.choose_info || null
-          );
+        const res = await fetch("/api/store-info/home_info");
+        if (res.ok) {
+          const json = await res.json();
+          setChooseInfo(json?.data?.choose_info || null);
         }
       } catch (error) {
         console.error(

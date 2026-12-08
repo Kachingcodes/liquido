@@ -2,14 +2,6 @@
 
 import { useEffect, useState } from "react";
 import {
-  addDoc,
-  collection,
-  doc,
-  updateDoc,
-  getDocs,
-} from "firebase/firestore";
-import { db } from "../../../firebase/firebase";
-import {
   X,
   Plus,
   Trash2,
@@ -49,7 +41,9 @@ const ProductForm = ({
     image: null,
     variants: [emptyVariant],
     isVisible: true,
+    minOrderQty: 1,
   });
+  const [hasMinOrder, setHasMinOrder] = useState(false);
 
   // ================= IMAGE PREVIEW =================
 
@@ -69,6 +63,8 @@ const ProductForm = ({
 
   useEffect(() => {
     if (mode === "edit" && product) {
+      const minQty = Math.max(1, Number(product.minOrderQty || 1));
+      setHasMinOrder(minQty > 1);
       setFormData({
         name: product.name || "",
 
@@ -90,7 +86,10 @@ const ProductForm = ({
             : [emptyVariant],
 
         isVisible: product.isVisible ?? true,
+        minOrderQty: minQty,
       });
+    } else if (mode === "add") {
+      setHasMinOrder(false);
     }
   }, [mode, product]);
 
@@ -99,15 +98,12 @@ const ProductForm = ({
   useEffect(() => {
     const fetchCategories = async () => {
       try {
-        const snapshot = await getDocs(
-          collection(db, "categories")
-        );
-
-        const data = snapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-        }));
-
+        const res = await fetch("/api/admin/categories", { cache: "no-store" });
+        if (!res.ok) {
+          throw new Error("Failed to fetch categories");
+        }
+        const payload = await res.json();
+        const data = Array.isArray(payload.categories) ? payload.categories : [];
         setCategories(data.filter((cat) => cat.active));
       } catch (error) {
         console.error("Error fetching categories:", error);
@@ -125,30 +121,14 @@ const ProductForm = ({
       return;
     }
 
-    const fetchOptions = async () => {
-      try {
-        const snapshot = await getDocs(
-          collection(
-            db,
-            "categories",
-            formData.categories,
-            "options"
-          )
-        );
-
-        const data = snapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-        }));
-
-        setOptions(data.filter((opt) => opt.active));
-      } catch (error) {
-        console.error("Error fetching options:", error);
-      }
-    };
-
-    fetchOptions();
-  }, [formData.categories]);
+    const selectedCategory = categories.find(
+      (cat) => cat.id === formData.categories
+    );
+    const opts = Array.isArray(selectedCategory?.options)
+      ? selectedCategory.options.filter((opt) => opt.active !== false)
+      : [];
+    setOptions(opts);
+  }, [formData.categories, categories]);
 
   // ================= INPUT HANDLING =================
 
@@ -224,6 +204,12 @@ const ProductForm = ({
       return;
     }
 
+    const parsedMinQty = hasMinOrder ? Number(formData.minOrderQty) : 1;
+    if (hasMinOrder && (!Number.isInteger(parsedMinQty) || parsedMinQty < 2)) {
+      toast.error("Minimum purchase quantity must be a whole number of at least 2.");
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -284,6 +270,7 @@ const ProductForm = ({
 
       const productData = {
         ...formData,
+        minOrderQty: parsedMinQty,
 
         image: uploadedImage,
 
@@ -296,17 +283,20 @@ const ProductForm = ({
           id: selectedOption.id,
           name: selectedOption.name,
         },
-
-        updatedAt: new Date(),
       };
 
       // ================= ADD =================
 
       if (mode === "add") {
-        await addDoc(collection(db, "products"), {
-          ...productData,
-          createdAt: new Date(),
+        const res = await fetch("/api/admin/products", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(productData),
         });
+        if (!res.ok) {
+          const payload = await res.json().catch(() => ({}));
+          throw new Error(payload.error || "Failed to save product.");
+        }
 
         toast.success("Product saved successfully");
       }
@@ -314,10 +304,15 @@ const ProductForm = ({
       // ================= UPDATE =================
 
       else {
-        await updateDoc(
-          doc(db, "products", product.id),
-          productData
-        );
+        const res = await fetch(`/api/admin/products/${product.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(productData),
+        });
+        if (!res.ok) {
+          const payload = await res.json().catch(() => ({}));
+          throw new Error(payload.error || "Failed to update product.");
+        }
 
         toast.success("Product updated successfully");
       }
@@ -518,6 +513,72 @@ const ProductForm = ({
 
                   </div>
 
+                </div>
+
+                {/* Minimum Purchase Rule */}
+                <div className="rounded-xl border border-gray-200 bg-gray-50/70 p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-medium text-gray-800">
+                        Minimum Purchase Restriction
+                      </p>
+                      <p className="text-xs text-gray-500">
+                        Require customers to buy a minimum quantity of this product.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={hasMinOrder}
+                      onClick={() => {
+                        setHasMinOrder((prev) => {
+                          const next = !prev;
+                          setFormData((f) => ({
+                            ...f,
+                            minOrderQty: next
+                              ? Math.max(2, Number(f.minOrderQty) || 2)
+                              : 1,
+                          }));
+                          return next;
+                        });
+                      }}
+                      className={`w-12 h-6 rounded-full transition relative shrink-0 ${
+                        hasMinOrder ? "bg-[#1C4672]" : "bg-gray-300"
+                      }`}
+                    >
+                      <span
+                        className={`block w-4 h-4 rounded-full bg-white transition-transform ${
+                          hasMinOrder ? "translate-x-7" : "translate-x-1"
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {hasMinOrder && (
+                    <div>
+                      <label className="block text-xs font-medium text-gray-600 mb-1">
+                        Minimum Purchase Quantity (units)
+                      </label>
+                      <input
+                        type="number"
+                        min={2}
+                        step={1}
+                        required={hasMinOrder}
+                        value={formData.minOrderQty}
+                        onChange={(e) =>
+                          setFormData((prev) => ({
+                            ...prev,
+                            minOrderQty: e.target.value === "" ? "" : Number(e.target.value),
+                          }))
+                        }
+                        placeholder="e.g. 6"
+                        className="w-full h-10 border border-gray-200 bg-white rounded-lg px-3 text-sm outline-none focus:border-[#1C4672]"
+                      />
+                      <p className="text-[11px] text-gray-500 mt-1">
+                        Customers must purchase at least {Number(formData.minOrderQty) || 2} units of this product.
+                      </p>
+                    </div>
+                  )}
                 </div>
 
               </div>

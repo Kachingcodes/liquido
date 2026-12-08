@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useMemo, useState, useSyncExternalStore } from "react";
 import { Quicksand } from "next/font/google";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from 'next/navigation';
@@ -12,16 +12,27 @@ const quick = Quicksand({
   weight: ["700"],
 });
 
+const emptySubscribe = () => () => {};
+
 export default function PastOrdersPage() {
   const router = useRouter();
-  const [orders, setOrders] = useState([]);
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [showModal, setShowModal] = useState(false);
 
-  useEffect(() => {
-    const savedOrders = JSON.parse(localStorage.getItem("orders")) || [];
-    setOrders(savedOrders.reverse()); // show latest orders first
-  }, []);
+  const ordersJson = useSyncExternalStore(
+    emptySubscribe,
+    () => localStorage.getItem("orders") || "[]",
+    () => "[]"
+  );
+
+  const orders = useMemo(() => {
+    try {
+      const savedOrders = JSON.parse(ordersJson) || [];
+      return [...savedOrders].reverse(); // show latest orders first
+    } catch {
+      return [];
+    }
+  }, [ordersJson]);
 
   if (orders.length === 0) {
     return (
@@ -106,7 +117,9 @@ export default function PastOrdersPage() {
               </h3>
 
               <p className="text-sm text-gray-500 mt-1">
-                {new Date(order.date.seconds * 1000).toLocaleDateString()}
+                {order.date?.seconds
+                  ? new Date(order.date.seconds * 1000).toLocaleDateString()
+                  : new Date(order.date).toLocaleDateString()}
               </p>
 
               <div className="mt-4 space-y-2">
@@ -188,7 +201,7 @@ export default function PastOrdersPage() {
 
           <div className="space-y-3">
 
-            <p><strong>Date:</strong> {new Date(selectedOrder.date.seconds * 1000).toLocaleString()}</p>
+            <p><strong>Date:</strong> {selectedOrder.date?.seconds ? new Date(selectedOrder.date.seconds * 1000).toLocaleString() : new Date(selectedOrder.date).toLocaleString()}</p>
 
             <p><strong>Location:</strong> {selectedOrder.location}</p>
 
@@ -216,13 +229,13 @@ export default function PastOrdersPage() {
                   </p>
 
                   <p className="text-sm text-gray-500">
-                    Qty {item.qty}
+                    Qty {item.qty} × ₦{Number(item.price || 0).toLocaleString()}
                   </p>
 
                 </div>
 
                 <span className="font-semibold">
-                  ₦{(item.price * item.qty).toLocaleString()}
+                  ₦{(Number(item.price || 0) * item.qty).toLocaleString()}
                 </span>
 
               </div>

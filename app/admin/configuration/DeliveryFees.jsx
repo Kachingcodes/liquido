@@ -1,9 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { collection, onSnapshot, query, addDoc, updateDoc, 
-    deleteDoc, doc } from "firebase/firestore";
-import { db } from "../../../firebase/firebase";
 import { AnimatePresence, motion } from "framer-motion";
 import { Search, MoreVertical, X } from "lucide-react";
 
@@ -22,19 +19,19 @@ const [form, setForm] = useState({
   active: true,
 });
 
+const fetchDeliveryFees = async () => {
+  try {
+    const res = await fetch("/api/admin/delivery-fees", { cache: "no-store" });
+    if (!res.ok) throw new Error("Failed to load delivery fees");
+    const data = await res.json();
+    setDeliveryFees(Array.isArray(data.deliveryFees) ? data.deliveryFees : []);
+  } catch (err) {
+    console.error("Failed to fetch delivery fees:", err);
+  }
+};
+
 useEffect(() => {
-  const q = query(collection(db, "deliveryFees"));
-
-  const unsubscribe = onSnapshot(q, (snapshot) => {
-    setDeliveryFees(
-      snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      }))
-    );
-  });
-
-  return () => unsubscribe();
+  fetchDeliveryFees();
 }, []);
 
 const filteredFees = useMemo(() => {
@@ -70,17 +67,35 @@ const openEditDrawer = (fees) => {
 const handleSave = async () => {
   try {
     if (editingFee) {
-      await updateDoc(doc(db, "deliveryFees", editingFee.id), {
-        name: form.name,
-        fees: Number(form.fees),
-        active: form.active,
+      const res = await fetch(`/api/admin/delivery-fees/${editingFee.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: form.name,
+          fees: Number(form.fees),
+          active: form.active,
+        }),
       });
+      if (!res.ok) throw new Error("Failed to update delivery fee");
+      const data = await res.json();
+      setDeliveryFees((prev) =>
+        prev.map((item) =>
+          item.id === editingFee.id ? data.deliveryFee : item
+        )
+      );
     } else {
-      await addDoc(collection(db, "deliveryFees"), {
-        name: form.name,
-        fees: Number(form.fees),
-        active: form.active,
+      const res = await fetch("/api/admin/delivery-fees", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: form.name,
+          fees: Number(form.fees),
+          active: form.active,
+        }),
       });
+      if (!res.ok) throw new Error("Failed to create delivery fee");
+      const data = await res.json();
+      setDeliveryFees((prev) => [...prev, data.deliveryFee]);
     }
 
     setDrawerOpen(false);
@@ -91,7 +106,11 @@ const handleSave = async () => {
 
 const handleDelete = async (id) => {
   try {
-    await deleteDoc(doc(db, "deliveryFees", id));
+    const res = await fetch(`/api/admin/delivery-fees/${id}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) throw new Error("Failed to delete delivery fee");
+    setDeliveryFees((prev) => prev.filter((item) => item.id !== id));
   } catch (err) {
     console.error(err);
   }

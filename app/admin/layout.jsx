@@ -1,23 +1,19 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useSyncExternalStore } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import AdminSidebar from "./AdminSidebar";
 import { Menu, X, Sun, Moon } from "lucide-react";
 import { Toaster } from "react-hot-toast";
 
+const emptySubscribe = () => () => {};
 
 export default function AdminLayout({ children }) {
   const [isOpen, setIsOpen] = useState(false);
-  const [theme, setTheme] = useState("light");
-
-  // ─── Load theme on mount ──────────────────────
-  useEffect(() => {
-    const stored = localStorage.getItem("theme");
-    if (stored) {
-      setTheme(stored);
-      document.documentElement.classList.toggle("dark", stored === "dark");
-    }
-  }, []);
+  const theme = useSyncExternalStore(
+    emptySubscribe,
+    () => localStorage.getItem("theme") || "light",
+    () => "light"
+  );
 
   // ─── Sync theme when changed ──────────────────
   useEffect(() => {

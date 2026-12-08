@@ -124,6 +124,12 @@ export default function ProductMobileCard({
                         {option}
                       </p>
 
+                      {Number(product.minOrderQty || 1) > 1 && (
+                        <span className="inline-flex items-center mt-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[11px] font-medium">
+                          Min order: {product.minOrderQty}
+                        </span>
+                      )}
+
                     </div>
 
                     <ProductActionMenu

@@ -1,52 +1,82 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { adminAuth } from "../../../firebase/firebase-admin";
+import { query } from "@/lib/db";
+import {
+  getAllowedAdminEmails,
+  SESSION_COOKIE_NAME,
+  SESSION_MAX_AGE_SECONDS,
+  signSessionToken,
+  verifyPassword,
+} from "@/lib/auth";
 
 export async function POST(request) {
-    try{
-        const { idToken } = await request.json();
+  try {
+    const body = await request.json();
+    const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+    const password = typeof body?.password === "string" ? body.password : "";
 
-        if (!idToken) {
-            return NextResponse.json(
-                { error: "MISSING ID TOKEN" },
-                { status: 400 }
-            );
-        }
+    if (!email || !password) {
+      return NextResponse.json(
+        { success: false, error: "Please enter your email and password." },
+        { status: 400 }
+      );
+    }
 
-        const expiresIn = 1000 * 60 * 60 * 24 * 5;
+    const allowedEmails = getAllowedAdminEmails();
+    if (allowedEmails.length > 0 && !allowedEmails.includes(email)) {
+      return NextResponse.json(
+        { success: false, error: "Incorrect email or password." },
+        { status: 401 }
+      );
+    }
 
-        await adminAuth.verifyIdToken(idToken);
+    const { rows } = await query(
+      `SELECT id, email, password_hash, name, is_active
+       FROM admin_users
+       WHERE LOWER(email) = $1
+       LIMIT 1`,
+      [email]
+    );
 
-        const sessionCookie = await adminAuth.createSessionCookie(idToken, {
-            expiresIn,
-        });
-        const cookieStore = await cookies();
+    const adminUser = rows[0];
+    if (
+      !adminUser ||
+      !adminUser.is_active ||
+      !verifyPassword(password, adminUser.password_hash)
+    ) {
+      return NextResponse.json(
+        { success: false, error: "Incorrect email or password." },
+        { status: 401 }
+      );
+    }
 
-        cookieStore.set("liquido_session", sessionCookie, {
-            maxAge: expiresIn / 1000,
-            httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-    path: "/",
+    const token = await signSessionToken({
+      sub: adminUser.id,
+      email: adminUser.email,
+      name: adminUser.name,
+    });
+
+    const cookieStore = await cookies();
+    cookieStore.set(SESSION_COOKIE_NAME, token, {
+      maxAge: SESSION_MAX_AGE_SECONDS,
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
     });
 
     return NextResponse.json({
-        success:true,
+      success: true,
+      user: {
+        email: adminUser.email,
+        name: adminUser.name,
+      },
     });
-    } catch (error) {
-        console.error("Session Login Error:", error);
-console.error("Error Code:", error.code);
-console.error("Error Message:", error.message);
-
-return NextResponse.json(
-  {
-    success: false,
-    error: error.message,
-    code: error.code,
-  },
-  {
-    status: 401,
+  } catch (error) {
+    console.error("Session login error:", error.message);
+    return NextResponse.json(
+      { success: false, error: "Unable to sign in. Please try again." },
+      { status: 500 }
+    );
   }
-);
-    }
 }

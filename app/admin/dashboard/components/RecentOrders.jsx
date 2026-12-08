@@ -47,6 +47,13 @@ const getOrderDate = (date) => {
 const getPaymentStatus = (order) => {
   const rawStatus = order?.paymentStatus;
 
+  if (rawStatus === true) {
+    return {
+      label: "Paid",
+      className: "bg-green-50 text-green-600",
+    };
+  }
+
   const status =
     typeof rawStatus === "string"
       ? rawStatus.trim().toLowerCase()

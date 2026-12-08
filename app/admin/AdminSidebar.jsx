@@ -5,11 +5,9 @@ import { assets } from '@/public/assets';
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { LogOut, ShoppingBag, Package, MessageSquare, HomeIcon,
-     StoreIcon, TruckIcon, Boxes, Settings2, Inbox } from "lucide-react";
+     StoreIcon, Boxes, Settings2, Inbox } from "lucide-react";
 import { LuLayoutDashboard } from "react-icons/lu";
 import { Quicksand } from 'next/font/google';
-import { signOut } from "firebase/auth";
-import { auth } from "../../firebase/firebase";
 
 
 const quick = Quicksand({
@@ -28,8 +26,6 @@ async function handleLogout() {
     await fetch("/api/sessionLogout", {
       method: "POST",
     });
-
-    await signOut(auth);
 
     localStorage.removeItem("adminEmail");
 

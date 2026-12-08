@@ -4,6 +4,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { X, Trash2 } from "lucide-react";
 import { useRouter } from 'next/navigation';
 import ProductImage from "./components/ProductImage";
+import toast from "react-hot-toast";
+import { normalizeMinOrderQty, validateCartMinimums } from "@/lib/pricing";
 
 
 export default function Cart() {
@@ -113,43 +115,58 @@ export default function Cart() {
                         <div className="flex flex-col gap-1">
 
                           <p className="font-semibold">
-                            {item.name}
+                            {item.name || item.adTitle}
                           </p>
 
                           <p className="text-sm text-gray-600">
                             {item.volume}
                           </p>
 
-                          <p className="text-sm text-gray-600">
-                            Pack of {item.packSize}
-                          </p>
+                          {item.packSize ? (
+                            <p className="text-sm text-gray-600">
+                              Pack of {item.packSize}
+                            </p>
+                          ) : null}
 
                           <p className="text-sm font-semibold text-[#1C4672]">
-                            ₦{Number(item.price).toLocaleString()}
+                            ₦{Number(item.price || 0).toLocaleString()} each
                           </p>
 
                           <p className="text-xs text-gray-500">
                             Subtotal: ₦
-                            {(item.price * item.qty).toLocaleString()}
+                            {(Number(item.price || 0) * item.qty).toLocaleString()}
                           </p>
+
+                          {normalizeMinOrderQty(item.minOrderQty, 1) > 1 && (
+                            <p className="text-[11px] font-medium text-amber-700">
+                              Min order: {normalizeMinOrderQty(item.minOrderQty, 1)} units
+                            </p>
+                          )}
                         </div>
 
                         <div className="flex flex-col items-end justify-end gap-5">
-                          <button onClick={() => removeFromCart(item.variantId)}>
+                          <button
+                            aria-label={`Remove ${item.name || item.adTitle || "item"}`}
+                            onClick={() => removeFromCart(item.variantId || item.id)}
+                          >
                             <Trash2 size={18} className="text-red-500" />
                           </button>
 
                           <div className="flex items-center gap-3 border rounded-lg px-2 py-1">
                             <button
-                              className="w-7 h-7 rounded hover:bg-gray-100 transition"
-                              onClick={() => decreaseQty(item.variantId)}
+                              className={`w-7 h-7 rounded hover:bg-gray-100 transition ${
+                                item.qty <= normalizeMinOrderQty(item.minOrderQty, 1)
+                                  ? "opacity-40"
+                                  : ""
+                              }`}
+                              onClick={() => decreaseQty(item.variantId || item.id)}
                             >
                               -
                             </button>
                             <span>{item.qty}</span>
                             <button
                               className="w-7 h-7 rounded hover:bg-gray-100 transition"
-                              onClick={() => increaseQty(item.variantId)}
+                              onClick={() => increaseQty(item.variantId || item.id)}
                             >
                               +
                             </button>
@@ -177,7 +194,11 @@ export default function Cart() {
 
               <button 
               onClick={() => {
-              console.log("Cart before checkout:", cart);
+              const check = validateCartMinimums(cart);
+              if (!check.valid) {
+                toast.error(check.violations[0].message);
+                return;
+              }
 
               setCartOpen(false);
 

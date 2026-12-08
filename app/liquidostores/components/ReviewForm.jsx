@@ -1,12 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  addDoc,
-  collection,
-  serverTimestamp,
-} from "firebase/firestore";
-import { db } from "@/firebase/firebase";
+
 import { toast } from "react-hot-toast";
 import { Star } from "lucide-react";
 
@@ -44,19 +39,22 @@ const ReviewForm = ({ onClose }) => {
     try {
       setSubmitting(true);
 
-      await addDoc(collection(db, "testimonials"), {
-        name: name.trim(),
-        phone: phone.trim(),
-        email: email.trim(),
-        rating,
-        review: review.trim(),
-
-        // Review moderation
-        approved: false,
-        isVisible: false,
-
-        createdAt: serverTimestamp(),
+      const res = await fetch("/api/testimonials", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim(),
+          phone: phone.trim(),
+          email: email.trim(),
+          rating,
+          review: review.trim(),
+        }),
       });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Failed to submit review");
+      }
 
       toast.success("Thank you! Your review has been submitted.");
 

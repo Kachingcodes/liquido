@@ -27,14 +27,18 @@ export default function ProductImage({
     );
   }
 
-  // Legacy string images
-  if (
-    typeof image === "string" &&
-    image.trim() !== ""
-  ) {
+  // Object image with url / secureUrl fallback when publicId is empty
+  const fallbackUrl =
+    typeof image === "string"
+      ? image.trim()
+      : image && typeof image === "object"
+      ? String(image.secureUrl || image.url || "").trim()
+      : "";
+
+  if (fallbackUrl) {
     return (
       <img
-        src={image}
+        src={fallbackUrl}
         alt={alt}
         className={className}
       />

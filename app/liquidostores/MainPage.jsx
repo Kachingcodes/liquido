@@ -34,6 +34,8 @@ export default function MainPage() {
   const [selectedVariant, setSelectedVariant] =
     React.useState(null);
 
+  const [quantity, setQuantity] = React.useState(1);
+
   const modalImageRef = React.useRef(null);
 
   const productsToDisplay = viewSearchResults
@@ -49,12 +51,15 @@ export default function MainPage() {
     }
 
     const firstVariant = product.variants[0];
+    const minQty = Math.max(1, Number(product.minOrderQty || 1));
 
     setSelectedProduct(product);
 
     setSelectedVolume(firstVariant.volume);
 
     setSelectedVariant(firstVariant);
+
+    setQuantity(minQty);
   };
 
   const handleVolumeChange = (volume) => {
@@ -202,6 +207,12 @@ if (!shopReady || loadingProducts) {
                   "s"}
 
               </p>
+
+              {Number(product.minOrderQty || 1) > 1 && (
+                <p className="text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-2 py-1 inline-block w-fit">
+                  Minimum order: {product.minOrderQty} units
+                </p>
+              )}
 
               <button
                 onClick={() =>
@@ -365,6 +376,64 @@ if (!shopReady || loadingProducts) {
                     ).toLocaleString()}
                   </span>
                 </div>
+
+                {Number(selectedProduct.minOrderQty || 1) > 1 && (
+                  <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-800 font-medium">
+                    You must purchase at least {selectedProduct.minOrderQty} units of this product.
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between pt-1">
+                  <span className="font-medium">
+                    Quantity
+                  </span>
+                  <div className="flex items-center gap-2 border rounded-lg px-2 py-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const minQty = Math.max(1, Number(selectedProduct.minOrderQty || 1));
+                        if (quantity <= minQty) {
+                          if (minQty > 1) {
+                            toast.error(`Minimum order is ${minQty} units.`);
+                          }
+                          setQuantity(minQty);
+                          return;
+                        }
+                        setQuantity((q) => Math.max(minQty, q - 1));
+                      }}
+                      className="w-7 h-7 rounded hover:bg-gray-100 transition font-semibold"
+                    >
+                      -
+                    </button>
+                    <input
+                      type="number"
+                      min={Math.max(1, Number(selectedProduct.minOrderQty || 1))}
+                      max={Number(selectedVariant.stock || 999)}
+                      value={quantity}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        if (!Number.isFinite(val)) return;
+                        setQuantity(val);
+                      }}
+                      aria-label="Purchase quantity"
+                      className="w-12 text-center text-sm font-semibold outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const maxStock = Number(selectedVariant.stock || 0);
+                        if (maxStock > 0 && quantity >= maxStock) {
+                          toast.error("No more stock available.");
+                          return;
+                        }
+                        setQuantity((q) => q + 1);
+                      }}
+                      className="w-7 h-7 rounded hover:bg-gray-100 transition font-semibold"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
               </div>
 
             )}
@@ -379,6 +448,26 @@ if (!shopReady || loadingProducts) {
                   return;
                 }
 
+                const minOrderQty = Math.max(1, Number(selectedProduct.minOrderQty || 1));
+                const requestedQty = Number.isInteger(Number(quantity)) ? Number(quantity) : minOrderQty;
+                const stock = Number(selectedVariant.stock || 0);
+
+                if (stock > 0 && stock < minOrderQty) {
+                  toast.error(
+                    `Insufficient stock: only ${stock} left, minimum order is ${minOrderQty}.`
+                  );
+                  return;
+                }
+
+                if (requestedQty < minOrderQty) {
+                  toast.error(
+                    `You must purchase at least ${minOrderQty} units of ${selectedProduct.name}. Adjusted to ${minOrderQty}.`
+                  );
+                  setQuantity(minOrderQty);
+                }
+
+                const finalQty = Math.max(requestedQty, minOrderQty);
+
                 const imageEl = modalImageRef.current;
 
                 if (imageEl) {
@@ -391,6 +480,8 @@ if (!shopReady || loadingProducts) {
 
                 addToCart({
                   id: `${selectedProduct.id}-${selectedVariant.volume}-${selectedVariant.packSize}`,
+
+                  variantId: selectedVariant.variantId || `${selectedProduct.id}-${selectedVariant.volume}-${selectedVariant.packSize}`,
 
                   productId: selectedProduct.id,
 
@@ -415,12 +506,11 @@ if (!shopReady || loadingProducts) {
                       selectedVariant.price
                     ),
 
-                  stock:
-                    Number(
-                      selectedVariant.stock
-                    ),
+                  stock,
 
-                });
+                  minOrderQty,
+
+                }, finalQty);
 
                 setTimeout(() => {
                   setSelectedProduct(null);

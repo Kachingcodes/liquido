@@ -10,14 +10,7 @@ import {
   Loader2,
 } from "lucide-react";
 
-import {
-  collection,
-  getDocs,
-  query,
-  where,
-} from "firebase/firestore";
 
-import { db } from "@/firebase/firebase";
 import ReviewForm from "./ReviewForm";
 
 const Reviews = ({ open, onClose }) => {
@@ -69,33 +62,13 @@ const Reviews = ({ open, onClose }) => {
     try {
       setLoading(true);
 
-      const reviewsQuery = query(
-        collection(db, "testimonials"),
-        where("approved", "==", true),
-        where("isVisible", "==", true)
-      );
+      const res = await fetch("/api/testimonials", { cache: "no-store" });
+      if (!res.ok) {
+        throw new Error("Failed to load reviews");
+      }
 
-      const snapshot = await getDocs(reviewsQuery);
-
-      const reviewData = snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      }));
-
-      /*
-       * Sort newest first.
-       *
-       * Done here instead of using orderBy()
-       * so Firestore does not require a composite index.
-       */
-      reviewData.sort((a, b) => {
-        const dateA = a.createdAt?.toMillis?.() || 0;
-        const dateB = b.createdAt?.toMillis?.() || 0;
-
-        return dateB - dateA;
-      });
-
-      setReviews(reviewData);
+      const data = await res.json();
+      setReviews(Array.isArray(data.testimonials) ? data.testimonials : []);
     } catch (error) {
       console.error("Error fetching reviews:", error);
     } finally {
@@ -421,17 +394,18 @@ const Reviews = ({ open, onClose }) => {
 
                       {/* Date */}
 
-                      {review.createdAt?.toDate && (
+                      {review.createdAt && (
 
                         <p className="text-xs text-gray-400 mt-3">
 
-                          {review.createdAt
-                            .toDate()
-                            .toLocaleDateString("en-NG", {
-                              day: "numeric",
-                              month: "short",
-                              year: "numeric",
-                            })}
+                          {(review.createdAt?.toDate
+                            ? review.createdAt.toDate()
+                            : new Date(review.createdAt)
+                          ).toLocaleDateString("en-NG", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })}
 
                         </p>
 

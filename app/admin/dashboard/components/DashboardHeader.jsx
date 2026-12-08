@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useSyncExternalStore } from "react";
 import { Bell, Download, Settings } from "lucide-react";
 import { Quicksand } from "next/font/google";
 
@@ -9,14 +9,15 @@ const quick = Quicksand({
   weight: ["700"],
 });
 
+const emptySubscribe = () => () => {};
+
 export default function DashboardHeader({onExport}) {
 
-  const [adminEmail, setAdminEmail] = useState("");
-
-  useEffect(() => {
-    const email = localStorage.getItem("adminEmail");
-    setAdminEmail(email || "");
-  }, []);
+  const adminEmail = useSyncExternalStore(
+    emptySubscribe,
+    () => localStorage.getItem("adminEmail") || "",
+    () => ""
+  );
 
   return (
     <header className="mb-6">

@@ -5,11 +5,6 @@ import Image from "next/image";
 import { motion } from "framer-motion";
 import { assets } from "@/public/assets";
 import { Quicksand } from "next/font/google";
-import {
-  doc,
-  getDoc,
-} from "firebase/firestore";
-import { db } from "../../firebase/firebase";
 
 const quick = Quicksand({
   subsets: ["latin"],
@@ -23,20 +18,10 @@ const Order = () => {
   useEffect(() => {
     const fetchOrderInfo = async () => {
       try {
-        const homeInfoRef = doc(
-          db,
-          "store_info",
-          "home_info"
-        );
-
-        const snapshot = await getDoc(homeInfoRef);
-
-        if (snapshot.exists()) {
-          const data = snapshot.data();
-
-          setOrderInfo(
-            data.order_info || null
-          );
+        const res = await fetch("/api/store-info/home_info");
+        if (res.ok) {
+          const json = await res.json();
+          setOrderInfo(json?.data?.order_info || null);
         }
       } catch (error) {
         console.error(

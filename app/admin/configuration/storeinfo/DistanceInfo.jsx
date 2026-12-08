@@ -1,12 +1,6 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import {
-  doc,
-  getDoc,
-  setDoc,
-} from "firebase/firestore";
-import { db } from "../../../../firebase/firebase";
 
 const DistanceInfo = () => {
   const [description, setDescription] = useState("");
@@ -39,35 +33,29 @@ const DistanceInfo = () => {
   useEffect(() => {
     const fetchDistanceInfo = async () => {
       try {
-        const homeInfoRef = doc(
-          db,
-          "store_info",
-          "home_info"
-        );
+        const res = await fetch("/api/admin/store-info/home_info", {
+          cache: "no-store",
+        });
 
-        const snapshot = await getDoc(homeInfoRef);
-
-        if (snapshot.exists()) {
-          const data = snapshot.data();
-          const distanceInfo =
-            data.distance_info || {};
-
-          setDescription(
-            distanceInfo.description || ""
-          );
-
-          setExistingImages({
-            image1: distanceInfo.image1 || null,
-            image2: distanceInfo.image2 || null,
-          });
-
-          setPreviews({
-            image1:
-              distanceInfo.image1?.secureUrl || null,
-            image2:
-              distanceInfo.image2?.secureUrl || null,
-          });
+        if (!res.ok) {
+          throw new Error("Failed to fetch Distance information");
         }
+
+        const payload = await res.json();
+        const data = payload.data || {};
+        const distanceInfo = data.distance_info || {};
+
+        setDescription(distanceInfo.description || "");
+
+        setExistingImages({
+          image1: distanceInfo.image1 || null,
+          image2: distanceInfo.image2 || null,
+        });
+
+        setPreviews({
+          image1: distanceInfo.image1?.secureUrl || null,
+          image2: distanceInfo.image2?.secureUrl || null,
+        });
       } catch (error) {
         console.error(
           "Error fetching Distance information:",
@@ -206,29 +194,25 @@ const DistanceInfo = () => {
       }
 
       // ----------------------------------------
-      // Save to Firestore
+      // Save to PostgreSQL
       // ----------------------------------------
 
-      const homeInfoRef = doc(
-        db,
-        "store_info",
-        "home_info"
-      );
-
-      await setDoc(
-        homeInfoRef,
-        {
+      const saveRes = await fetch("/api/admin/store-info/home_info", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
           distance_info: {
             description: description.trim(),
-
             image1: image1 || null,
             image2: image2 || null,
           },
-        },
-        {
-          merge: true,
-        }
-      );
+        }),
+      });
+
+      if (!saveRes.ok) {
+        const errPayload = await saveRes.json().catch(() => ({}));
+        throw new Error(errPayload.error || "Failed to save Distance information.");
+      }
 
       // ----------------------------------------
       // Update existing images after save

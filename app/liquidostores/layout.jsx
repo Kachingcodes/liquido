@@ -1,13 +1,11 @@
 "use client";
 import LeftSide from "./components/LeftSide";
 import TopSide from "./components/TopSide";
-import { StoreProvider } from "../context/StoreContext";
 import MainPage from "./MainPage";
 import Cart from "./Cart";
 
 export default function LiquidoStores({ children }) {
   return (
-    <StoreProvider>
       <div className="flex min-h-screen">
         {/* Sidebar (fixed on desktop) */}
         <div className="hidden md:flex fixed top-0 left-0 min-h-screen w-64 z-30">
@@ -29,6 +27,5 @@ export default function LiquidoStores({ children }) {
 
         <Cart/>
       </div>
-    </StoreProvider>
   );
 }

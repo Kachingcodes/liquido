@@ -1,9 +1,7 @@
 "use client";
-import { useState, useEffect } from "react";
-import { auth } from "../../firebase/firebase";
-import { signInWithEmailAndPassword } from "firebase/auth";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import {Eye, EyeOff, Lock, Mail, Loader2, ShieldCheck } from "lucide-react";
+import { Eye, EyeOff, Lock, Mail, Loader2 } from "lucide-react";
 import Image from "next/image";
 
 
@@ -30,61 +28,37 @@ export default function AdminLogin() {
     try {
       setLoading(true);
 
-      const userCredential = await signInWithEmailAndPassword(
-        auth,
-        email,
-        password
+      const response = await fetch("/api/sessionLogin", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: email.trim(),
+          password,
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        setError(data?.error || "Incorrect email or password.");
+        return;
+      }
+
+      // Save admin email for the dashboard UI
+      localStorage.setItem(
+        "adminEmail",
+        data.user?.email || email.trim().toLowerCase()
       );
 
-      const user = userCredential.user;
+      // Refresh the router so the server sees the new cookie
+      router.refresh();
 
-// Save admin email for the dashboard UI
-localStorage.setItem("adminEmail", user.email || "");
-
-// Get the Firebase ID token
-const idToken = await user.getIdToken(true);
-
-// Exchange it for a secure session cookie
-const response = await fetch("/api/sessionLogin", {
-  method: "POST",
-  headers: {
-    "Content-Type": "application/json",
-  },
-  body: JSON.stringify({
-    idToken,
-  }),
-});
-
-if (!response.ok) {
-  throw new Error("Failed to create session.");
-}
-
-// Refresh the router so the server sees the new cookie
-router.refresh();
-
-// Go to dashboard
-router.push("/admin/dashboard");
-    } catch (err) {
-      switch (err.code) {
-        case "auth/invalid-email":
-          setError("Please enter a valid email address.");
-          break;
-
-        case "auth/invalid-credential":
-        case "auth/user-not-found":
-        case "auth/wrong-password":
-          setError("Incorrect email or password.");
-          break;
-
-        case "auth/too-many-requests":
-          setError(
-            "Too many failed attempts. Please try again later."
-          );
-          break;
-
-        default:
-          setError("Unable to sign in. Please try again.");
-      }
+      // Go to dashboard
+      router.push("/admin/dashboard");
+    } catch {
+      setError("Unable to sign in. Please try again.");
     } finally {
       setLoading(false);
     }

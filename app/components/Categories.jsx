@@ -7,15 +7,6 @@ import { Quicksand } from "next/font/google";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 
-import {
-  collection,
-  getDocs,
-  query,
-  where,
-} from "firebase/firestore";
-
-import { db } from "../../firebase/firebase";
-
 const quick = Quicksand({
   subsets: ["latin"],
   weight: ["700"],
@@ -39,110 +30,42 @@ const Categories = () => {
       try {
         setLoading(true);
 
-        // ---------------------------------------------------
-        // 1. Get active categories
-        // ---------------------------------------------------
-        const categoriesRef = collection(db, "categories");
+        const [catRes, prodRes] = await Promise.all([
+          fetch("/api/categories"),
+          fetch("/api/products"),
+        ]);
 
-        const categoriesQuery = query(
-          categoriesRef,
-          where("active", "==", true)
-        );
+        const catJson = catRes.ok ? await catRes.json() : { categories: [] };
+        const prodJson = prodRes.ok ? await prodRes.json() : { products: [] };
 
-        const categoriesSnapshot = await getDocs(categoriesQuery);
+        const categoryData = (catJson.categories || []).map((category) => ({
+          id: category.id,
+          name: category.name,
+          active: category.active,
+          items: (category.options || []).filter(
+            (option) => option.isVisible !== false && option.active !== false
+          ),
+        }));
 
-        const categoryData = [];
-
-        // ---------------------------------------------------
-        // 2. Get options belonging to each category
-        // ---------------------------------------------------
-        for (const categoryDoc of categoriesSnapshot.docs) {
-          const category = {
-            id: categoryDoc.id,
-            ...categoryDoc.data(),
-            items: [],
-          };
-
-          const optionsRef = collection(
-            db,
-            "categories",
-            categoryDoc.id,
-            "options"
-          );
-
-          const optionsSnapshot = await getDocs(optionsRef);
-
-          category.items = optionsSnapshot.docs
-            .map((optionDoc) => ({
-              id: optionDoc.id,
-              ...optionDoc.data(),
-            }))
-            .filter((option) => option.isVisible !== false);
-
-          categoryData.push(category);
-        }
-
-        // ---------------------------------------------------
-        // 3. Get products
-        // ---------------------------------------------------
-        const productsSnapshot = await getDocs(
-          collection(db, "products")
-        );
-
-        /*
-         * We'll create:
-         *
-         * optionId -> product image
-         *
-         * Example:
-         *
-         * {
-         *   "fJtffqlOpabjOd7ZEIZV": {
-         *      secureUrl: "...",
-         *      publicId: "..."
-         *   }
-         * }
-         *
-         * This means we only need ONE products query instead
-         * of querying products separately for every option.
-         */
         const imagesByOption = {};
-
-        productsSnapshot.docs.forEach((productDoc) => {
-          const product = productDoc.data();
-
+        for (const product of prodJson.products || []) {
           const optionId = product?.options?.id;
-
-          if (!optionId) return;
-
-          // Don't overwrite the first product image we find.
-          if (imagesByOption[optionId]) return;
-
+          if (!optionId || imagesByOption[optionId]) continue;
           const image = product?.image;
+          if (!image) continue;
 
-          if (!image) return;
-
-          // New Cloudinary object format
-          if (
-            typeof image === "object" &&
-            image.secureUrl
-          ) {
+          if (typeof image === "object" && image.secureUrl) {
             imagesByOption[optionId] = {
               secureUrl: image.secureUrl,
               publicId: image.publicId || null,
             };
-
-            return;
-          }
-
-          // Older string image format
-          if (typeof image === "string") {
+          } else if (typeof image === "string") {
             imagesByOption[optionId] = {
               secureUrl: image,
               publicId: null,
             };
           }
-        });
+        }
 
         setCategories(categoryData);
         setOptionImages(imagesByOption);

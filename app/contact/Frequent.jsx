@@ -3,14 +3,6 @@
 import React, { useState, useEffect } from "react";
 import { Quicksand } from "next/font/google";
 import {
-  collection,
-  onSnapshot,
-  query,
-  addDoc,
-  serverTimestamp,
-} from "firebase/firestore";
-import { db } from "../../firebase/firebase";
-import {
   ChevronDown,
   ArrowRight,
 } from "lucide-react";
@@ -75,17 +67,18 @@ export default function FaqSection() {
     setSubmittingQuestion(true);
 
     try {
-      /* =======================================================
-         SAVE TO FIRESTORE
-      ======================================================= */
-
-      await addDoc(collection(db, "Inquiries"), {
-        type: "FAQ",
-        question: question,
-        answer: "",
-        status: "new",
-        createdAt: serverTimestamp(),
+      const res = await fetch("/api/inquiries", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "FAQ",
+          question,
+        }),
       });
+
+      if (!res.ok) {
+        throw new Error("Failed to save FAQ inquiry.");
+      }
 
       /* =======================================================
          OPEN WHATSAPP
@@ -136,28 +129,21 @@ ${question}`;
   ========================================================= */
 
   useEffect(() => {
-    const q = query(collection(db, "faqs"));
-
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const data = snapshot.docs
-          .map((doc) => ({
-            id: doc.id,
-            ...doc.data(),
-          }))
-          .filter((faq) => faq.active === true);
-
-        setFaqs(data);
-        setLoadingFaqs(false);
-      },
-      (error) => {
+    const fetchFaqs = async () => {
+      try {
+        const res = await fetch("/api/faqs");
+        if (res.ok) {
+          const json = await res.json();
+          setFaqs(json.faqs || []);
+        }
+      } catch (error) {
         console.error("Error loading FAQs:", error);
+      } finally {
         setLoadingFaqs(false);
       }
-    );
+    };
 
-    return () => unsubscribe();
+    fetchFaqs();
   }, []);
 
   return (

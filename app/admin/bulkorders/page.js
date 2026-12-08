@@ -1,16 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { db } from "@/firebase/firebase";
-import {
-  collection,
-  onSnapshot,
-  doc,
-  updateDoc,
-  deleteDoc,
-  orderBy,
-  query,
-} from "firebase/firestore";
+import { useCallback, useEffect, useState } from "react";
 import {
   CheckCircle,
   Circle,
@@ -30,6 +20,22 @@ import {
 } from "lucide-react";
 import DeleteConfirm from "./deleteconfirm";
 
+const EmptyState = () => (
+  <div className="bg-white rounded-2xl border border-gray-100 py-16 text-center">
+    <div className="w-14 h-14 mx-auto rounded-full bg-[#8FC0F4]/20 text-[#1C4672] flex items-center justify-center mb-4">
+      <GlassWater size={25} />
+    </div>
+
+    <h3 className="font-semibold text-[#1C4672]">
+      No bulk orders found
+    </h3>
+
+    <p className="text-sm text-gray-500 mt-1">
+      There are no bookings matching this filter.
+    </p>
+  </div>
+);
+
 export default function BulkOrdersPage() {
   const [bulkOrders, setBulkOrders] = useState([]);
   const [filter, setFilter] = useState("all");
@@ -41,32 +47,27 @@ export default function BulkOrdersPage() {
   const [expandedId, setExpandedId] = useState(null);
 
   // =========================================================
-  // FETCH BULK ORDERS
+  // FETCH BULK ORDERS & POLLING
   // =========================================================
 
-  useEffect(() => {
-    const q = query(
-      collection(db, "bulkOrders"),
-      orderBy("createdAt", "desc")
-    );
-
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const list = snapshot.docs.map((item) => ({
-          id: item.id,
-          ...item.data(),
-        }));
-
-        setBulkOrders(list);
-      },
-      (error) => {
-        console.error("Failed to load bulk orders:", error);
+  const fetchBulkOrders = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/bulk-orders", { cache: "no-store" });
+      if (!res.ok) {
+        throw new Error("Failed to load bulk orders");
       }
-    );
-
-    return () => unsubscribe();
+      const data = await res.json();
+      setBulkOrders(Array.isArray(data.bulkOrders) ? data.bulkOrders : []);
+    } catch (error) {
+      console.error("Failed to load bulk orders:", error);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchBulkOrders();
+    const timer = setInterval(fetchBulkOrders, 30000);
+    return () => clearInterval(timer);
+  }, [fetchBulkOrders]);
 
   // =========================================================
   // FILTER
@@ -115,9 +116,12 @@ export default function BulkOrdersPage() {
     );
 
     try {
-      await updateDoc(doc(db, "bulkOrders", id), {
-        paid: value,
+      const res = await fetch(`/api/admin/bulk-orders/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paid: value }),
       });
+      if (!res.ok) throw new Error("Failed to update payment status");
     } catch (error) {
       console.error("Failed to update payment status:", error);
     }
@@ -140,9 +144,12 @@ export default function BulkOrdersPage() {
     );
 
     try {
-      await updateDoc(doc(db, "bulkOrders", id), {
-        price: value,
+      const res = await fetch(`/api/admin/bulk-orders/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ price: value }),
       });
+      if (!res.ok) throw new Error("Failed to update price");
     } catch (error) {
       console.error("Failed to update price:", error);
     }
@@ -165,9 +172,12 @@ export default function BulkOrdersPage() {
     );
 
     try {
-      await updateDoc(doc(db, "bulkOrders", id), {
-        status: value,
+      const res = await fetch(`/api/admin/bulk-orders/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: value }),
       });
+      if (!res.ok) throw new Error("Failed to update booking status");
     } catch (error) {
       console.error("Failed to update booking status:", error);
     }
@@ -179,8 +189,12 @@ export default function BulkOrdersPage() {
 
   const confirmDelete = async (id) => {
     try {
-      await deleteDoc(doc(db, "bulkOrders", id));
+      const res = await fetch(`/api/admin/bulk-orders/${id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) throw new Error("Failed to delete bulk order");
 
+      setBulkOrders((prev) => prev.filter((order) => order.id !== id));
       setDeleteModal({
         open: false,
         orderId: null,
@@ -195,9 +209,11 @@ export default function BulkOrdersPage() {
   // =========================================================
 
   const formatCreatedDate = (timestamp) => {
-    if (!timestamp?.toDate) return "—";
+    if (!timestamp) return "—";
+    const date = timestamp?.toDate ? timestamp.toDate() : new Date(timestamp);
+    if (Number.isNaN(date.getTime())) return "—";
 
-    return timestamp.toDate().toLocaleString("en-NG", {
+    return date.toLocaleString("en-NG", {
       dateStyle: "medium",
       timeStyle: "short",
     });
@@ -222,26 +238,6 @@ export default function BulkOrdersPage() {
         return "bg-yellow-50 text-yellow-700";
     }
   };
-
-  // =========================================================
-  // EMPTY
-  // =========================================================
-
-  const EmptyState = () => (
-    <div className="bg-white rounded-2xl border border-gray-100 py-16 text-center">
-      <div className="w-14 h-14 mx-auto rounded-full bg-[#8FC0F4]/20 text-[#1C4672] flex items-center justify-center mb-4">
-        <GlassWater size={25} />
-      </div>
-
-      <h3 className="font-semibold text-[#1C4672]">
-        No bulk orders found
-      </h3>
-
-      <p className="text-sm text-gray-500 mt-1">
-        There are no bookings matching this filter.
-      </p>
-    </div>
-  );
 
   return (
     <div className="min-h-screen bg-[#F7FAFD]">

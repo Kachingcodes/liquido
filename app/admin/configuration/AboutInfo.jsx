@@ -19,7 +19,7 @@ export default function HomeInfo() {
             onToggle={() => 
                 setOpenDrawer(openDrawer === "AboutHeroInfo" ? null : "AboutHeroInfo")
             }>
-            <OrderInfo/>
+            <AboutHeroInfo/>
         </AdvertDrawer>
 
         {/* <AdvertDrawer title="Choose Info"

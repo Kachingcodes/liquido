@@ -50,6 +50,11 @@ export default function ProductRow({
             <p className="text-xs text-gray-400 mt-1">
               {variantCount}{" "}
               {variantCount === 1 ? "variant" : "variants"}
+              {Number(product.minOrderQty || 1) > 1 && (
+                <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-medium">
+                  Min: {product.minOrderQty}
+                </span>
+              )}
             </p>
           </div>
         </div>

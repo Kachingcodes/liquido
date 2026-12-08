@@ -1,15 +1,6 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import {
-  collection,
-  getDocs,
-  doc,
-  updateDoc,
-  deleteDoc,
-  query,
-  orderBy,
-} from "firebase/firestore";
 
 import {
   MoreVertical,
@@ -27,7 +18,6 @@ import {
   Star,
 } from "lucide-react";
 
-import { db } from "@/firebase/firebase";
 import toast from "react-hot-toast";
 
 const TestimonialsPage = () => {
@@ -60,19 +50,13 @@ const TestimonialsPage = () => {
     try {
       setLoading(true);
 
-      const testimonialsQuery = query(
-        collection(db, "testimonials"),
-        orderBy("createdAt", "desc")
-      );
+      const res = await fetch("/api/admin/testimonials", { cache: "no-store" });
+      if (!res.ok) {
+        throw new Error("Failed to fetch testimonials");
+      }
 
-      const snapshot = await getDocs(testimonialsQuery);
-
-      const data = snapshot.docs.map((item) => ({
-        id: item.id,
-        ...item.data(),
-      }));
-
-      setTestimonials(data);
+      const data = await res.json();
+      setTestimonials(Array.isArray(data.testimonials) ? data.testimonials : []);
     } catch (error) {
       console.error("Error fetching testimonials:", error);
       toast.error("Unable to load testimonials.");
@@ -208,17 +192,16 @@ const TestimonialsPage = () => {
     }
 
     try {
-      const testimonialRef = doc(
-        db,
-        "testimonials",
-        testimonial.id
-      );
-
       const newVisibility = !testimonial.isVisible;
 
-      await updateDoc(testimonialRef, {
-        isVisible: newVisibility,
+      const res = await fetch(`/api/admin/testimonials/${testimonial.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isVisible: newVisibility }),
       });
+      if (!res.ok) {
+        throw new Error("Unable to update visibility");
+      }
 
       setTestimonials((prev) =>
         prev.map((item) =>
@@ -272,16 +255,14 @@ const TestimonialsPage = () => {
     try {
       setUpdating(true);
 
-      const testimonialRef = doc(
-        db,
-        "testimonials",
-        selectedTestimonial.id
-      );
-
-      await updateDoc(testimonialRef, {
-        approved: true,
-        isVisible: true,
+      const res = await fetch(`/api/admin/testimonials/${selectedTestimonial.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ approved: true, isVisible: true }),
       });
+      if (!res.ok) {
+        throw new Error("Unable to approve testimonial");
+      }
 
       const updatedTestimonial = {
         ...selectedTestimonial,
@@ -324,16 +305,14 @@ const TestimonialsPage = () => {
     try {
       setUpdating(true);
 
-      const testimonialRef = doc(
-        db,
-        "testimonials",
-        selectedTestimonial.id
-      );
-
-      await updateDoc(testimonialRef, {
-        approved: false,
-        isVisible: false,
+      const res = await fetch(`/api/admin/testimonials/${selectedTestimonial.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ approved: false, isVisible: false }),
       });
+      if (!res.ok) {
+        throw new Error("Unable to reject testimonial");
+      }
 
       setTestimonials((prev) =>
         prev.map((item) =>
@@ -374,13 +353,12 @@ const TestimonialsPage = () => {
   try {
     setDeleting(true);
 
-    await deleteDoc(
-      doc(
-        db,
-        "testimonials",
-        testimonialToDelete.id
-      )
-    );
+    const res = await fetch(`/api/admin/testimonials/${testimonialToDelete.id}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) {
+      throw new Error("Unable to delete testimonial");
+    }
 
     setTestimonials((prev) =>
       prev.filter(
@@ -412,9 +390,11 @@ const TestimonialsPage = () => {
    */
 
   const formatDate = (timestamp) => {
-    if (!timestamp?.toDate) return "—";
+    if (!timestamp) return "—";
+    const date = timestamp?.toDate ? timestamp.toDate() : new Date(timestamp);
+    if (Number.isNaN(date.getTime())) return "—";
 
-    return timestamp.toDate().toLocaleDateString(
+    return date.toLocaleDateString(
       "en-NG",
       {
         day: "numeric",
@@ -1165,7 +1145,7 @@ const TestimonialsPage = () => {
                 </h2>
 
                 <p className="text-xs sm:text-sm text-gray-500 mt-1">
-                  Review the customer's submission.
+                  Review the customer&apos;s submission.
                 </p>
 
               </div>
@@ -1506,7 +1486,7 @@ const TestimonialsPage = () => {
         <span className="font-semibold text-gray-700">
           {testimonialToDelete.name}
         </span>
-        's testimonial?
+        &apos;s testimonial?
       </p>
 
       <p className="text-xs text-red-500 mt-2">

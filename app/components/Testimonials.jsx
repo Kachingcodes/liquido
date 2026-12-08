@@ -11,15 +11,6 @@ import {
   Star,
 } from "lucide-react";
 
-import {
-  collection,
-  getDocs,
-  query,
-  where,
-} from "firebase/firestore";
-
-import { db } from "@/firebase/firebase";
-
 const quick = Quicksand({
   subsets: ["latin"],
   weight: ["700"],
@@ -66,30 +57,11 @@ const Testimonials = () => {
       try {
         setLoading(true);
 
-        const testimonialsQuery = query(
-          collection(db, "testimonials"),
-          where("approved", "==", true),
-          where("isVisible", "==", true)
-        );
-
-        const snapshot = await getDocs(testimonialsQuery);
-
-        const testimonialData = snapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-        }));
-
-        /*
-         * Sort newest first.
-         */
-        testimonialData.sort((a, b) => {
-          const dateA = a.createdAt?.toMillis?.() || 0;
-          const dateB = b.createdAt?.toMillis?.() || 0;
-
-          return dateB - dateA;
-        });
-
-        setTestimonials(testimonialData);
+        const res = await fetch("/api/testimonials");
+        if (res.ok) {
+          const json = await res.json();
+          setTestimonials(json.testimonials || []);
+        }
       } catch (error) {
         console.error(
           "Error fetching testimonials:",

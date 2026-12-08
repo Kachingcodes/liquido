@@ -1,16 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
-import {
-  collection,
-  onSnapshot,
-  query,
-  orderBy,
-  doc,
-  updateDoc,
-  deleteDoc,
-} from "firebase/firestore";
-import { db } from "@/firebase/firebase";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Check,
   Trash2,
@@ -50,35 +40,30 @@ const AdminMessages = () => {
   const [deleting, setDeleting] = useState(false);
 
   /* =========================================================
-     FETCH INQUIRIES
+     FETCH INQUIRIES & POLLING
   ========================================================= */
 
-  useEffect(() => {
-    const q = query(
-      collection(db, "Inquiries"),
-      orderBy("createdAt", "desc")
-    );
-
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const data = snapshot.docs.map((item) => ({
-          id: item.id,
-          ...item.data(),
-        }));
-
-        setInquiries(data);
-        setLoading(false);
-      },
-      (error) => {
-        console.error("Error loading inquiries:", error);
-        toast.error("Failed to load inquiries.");
-        setLoading(false);
+  const fetchInquiries = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/inquiries", { cache: "no-store" });
+      if (!res.ok) {
+        throw new Error("Failed to load inquiries");
       }
-    );
-
-    return () => unsubscribe();
+      const data = await res.json();
+      setInquiries(Array.isArray(data.inquiries) ? data.inquiries : []);
+    } catch (error) {
+      console.error("Error loading inquiries:", error);
+      toast.error("Failed to load inquiries.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchInquiries();
+    const timer = setInterval(fetchInquiries, 30000);
+    return () => clearInterval(timer);
+  }, [fetchInquiries]);
 
   /* =========================================================
      COUNTS
@@ -131,10 +116,18 @@ const AdminMessages = () => {
 
   const markAsRead = async (id) => {
     try {
-      await updateDoc(doc(db, "Inquiries", id), {
-        status: "read",
+      const res = await fetch(`/api/admin/inquiries/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "read" }),
       });
+      if (!res.ok) throw new Error("Failed to update inquiry");
 
+      setInquiries((prev) =>
+        prev.map((item) =>
+          item.id === id ? { ...item, status: "read" } : item
+        )
+      );
       toast.success("Marked as read.");
     } catch (error) {
       console.error(error);
@@ -157,8 +150,12 @@ const AdminMessages = () => {
     try {
       setDeleting(true);
 
-      await deleteDoc(doc(db, "Inquiries", deleteId));
+      const res = await fetch(`/api/admin/inquiries/${deleteId}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) throw new Error("Failed to delete inquiry");
 
+      setInquiries((prev) => prev.filter((item) => item.id !== deleteId));
       toast.success("Inquiry deleted.");
 
       setShowDeleteModal(false);
@@ -200,10 +197,10 @@ const AdminMessages = () => {
       item.question || "",
       item.message || "",
       item.status || "",
-      item.createdAt?.toDate
-        ? moment(item.createdAt.toDate()).format(
-            "DD/MM/YYYY, hh:mm A"
-          )
+      item.createdAt
+        ? moment(
+            item.createdAt?.toDate ? item.createdAt.toDate() : item.createdAt
+          ).format("DD/MM/YYYY, hh:mm A")
         : "",
     ]);
 
@@ -684,9 +681,11 @@ const AdminMessages = () => {
                           <span className="text-xs text-gray-400 flex items-center gap-1">
                             <Clock size={13} />
 
-                            {item.createdAt?.toDate
+                            {item.createdAt
                               ? moment(
-                                  item.createdAt.toDate()
+                                  item.createdAt?.toDate
+                                    ? item.createdAt.toDate()
+                                    : item.createdAt
                                 ).fromNow()
                               : "—"}
                           </span>
@@ -854,9 +853,11 @@ const AdminMessages = () => {
                               <div className="text-xs text-gray-400 flex items-center gap-1.5">
                                 <Clock size={14} />
 
-                                {item.createdAt?.toDate
+                                {item.createdAt
                                   ? moment(
-                                      item.createdAt.toDate()
+                                      item.createdAt?.toDate
+                                        ? item.createdAt.toDate()
+                                        : item.createdAt
                                     ).format(
                                       "DD MMM YYYY, hh:mm A"
                                     )

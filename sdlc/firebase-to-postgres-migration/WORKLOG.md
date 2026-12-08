@@ -1,16 +1,16 @@
 # Work log: Firebase to PostgreSQL Migration
 
-Change slug: `firebase-to-postgres-migration` · Started: 2026-11-25 · Last updated: 2026-12-06 11:25 by Antigravity
+Change slug: `firebase-to-postgres-migration` · Started: 2026-11-25 · Last updated: 2026-12-08 21:48 by Antigravity
 Source document: User migration brief (conversation — Firebase to PostgreSQL, 9 phases)
 
 > Any agent opening this project: read this file first, then the "Conventions and guidelines" and "Decisions" sections, then the artifacts in this folder. Continue from "Resume here". Don't re-ask anything already answered below.
 
 ## Resume here
-- **Stage:** Execution (all 8 SDLC planning/design/governance artifacts accepted; ready to implement Phase A)
-- **Step:** Step 8 Finish — `monitoring.md` accepted and `EXECUTION.md` produced
-- **In progress:** None — awaiting user go-ahead to begin Phase A (or commit SDLC artifacts first)
-- **Next action:** Execute Phase A from `EXECUTION.md` (install `pg` and `jose`, add `AUTH_SECRET`, update `.gitignore`, create `.env.example`, `lib/db.js`, and `app/api/health/route.js`) once user confirms starting implementation
-- **Waiting on:** User decision: commit SDLC artifacts now and/or start Phase A implementation
+- **Stage:** Execution — Phases B–H complete and verified
+- **Step:** Firebase dependencies and runtime wrappers removed after full automated and live browser verification
+- **In progress:** none (ready for Product Owner production cutover / Vercel deployment)
+- **Next action:** Product Owner runs `node scripts/seed-admin.mjs` for admin emails (`adminkachi@liquido.com`, `admintiller@liquido.com`), configures production `DATABASE_URL`, `AUTH_SECRET`, and `ADMIN_EMAILS` in Vercel, and deploys
+- **Waiting on:** Product Owner production deployment authorization
 
 ## How to continue without the sdlc skill
 1. Stages run in order: Plan (intent.md), Design (spec.md), Build (plan.md + repo AGENTS.md), Test (test-plan.md), Deploy (release.md + repo REVIEW.md), Maintain (monitoring.md), then EXECUTION.md.
@@ -90,3 +90,7 @@ Source document: User migration brief (conversation — Firebase to PostgreSQL, 
 - 2026-12-03 21:00 · Antigravity · Session 3: Updated `release.md` with Vercel hosting/env gate and post-cutover Neon delta-export rollback procedure per user feedback; marked `release.md` and `REVIEW.md` accepted. Drafted Stage 6 `monitoring.md`.
 - 2026-12-06 11:21 · Antigravity · Session 4: Resumed after restart. Verified `release.md` and `REVIEW.md` on disk, wrote `monitoring.md` draft, and reconciled `WORKLOG.md` `Resume here` block to Stage 6 (`monitoring.md` review).
 - 2026-12-06 11:25 · Antigravity · Session 4: Updated `monitoring.md` with numeric thresholds, `409`/`401` exclusions, secret-free `/api/health` rule, and pre-cutover alert verification; marked `monitoring.md` accepted. Produced `EXECUTION.md` completing the full SDLC artifact chain.
+- 2026-12-06 11:30 · Antigravity · Session 4: Committed SDLC documentation checkpoint (`cf0d485`). Completed Phase A: installed `pg` & `jose`, configured `AUTH_SECRET` in `.env.local`, updated `.gitignore` (`/backups/`), created `.env.example`, `lib/db.js`, `app/api/health/route.js`, `tests/db-health.test.mjs`; fixed Next 16 `lint` script (`eslint .`) & ESLint 9 flat config (`eslint.config.mjs`). Verified Neon connectivity, `npm test`, `npm run build`, and live `/api/health`.
+- 2026-12-06 11:41 · Antigravity · Session 4: Added `!.env.example` to `.gitignore`, fixed all 16 pre-existing ESLint errors cleanly across 11 components (0 errors, 29 warnings remaining), verified `npm run lint`, `npm test`, and `npm run build` all exit 0. Drafted Phase B `db/schema.sql` and `scripts/apply-schema.mjs` without applying to Neon.
+- 2026-12-08 17:26 · Antigravity · Session 5: Conducted full code-to-schema audit across all Firestore readers/writers. Verified Neon PG 18.7 has 0 `public` tables. Revised `db/schema.sql` (case-insensitive `admin_users` email index, composite `(category_id, option_id)` FK on `products`, snapshot columns on `store_order_items`, `bulk_orders.guests` TEXT, `bulk_orders.chilled_drinks` BOOLEAN, `bulk_orders.status` default `'new'`) and added additive-only DDL guard to `scripts/apply-schema.mjs`. Schema NOT applied yet.
+- 2026-12-08 21:48 · Antigravity · Session 6–7: Executed continuous migration Phases B–H per Product Owner authorization. Applied `db/schema.sql` to Neon (15/15 tables verified); backed up all Firestore collections to `backups/` and ran idempotent migration (`verify-migration.mjs`: 0 mismatches, 0 orphan FKs). Implemented `jose` HS256 JWT + `scrypt` auth (`lib/password.js`, `lib/session-token.js`, `lib/auth.js`, `proxy.js`, `scripts/seed-admin.mjs`), migrated all public and `/api/admin/*` API routes and all storefront/checkout/pastOrders/admin frontend components, fixed pre-existing `StoreProvider` duplicate wrapper (`app/liquidostores/layout.jsx`), `FAQs.jsx` delete modal, `BulkBookingModal.jsx` validation, and `useDashboardData.js` collection names. Verified `npm run lint`, `npm test`, `npm run build`, `node scripts/verify-migration.mjs`, and live browser E2E walkthrough across storefront, cart, checkout, pastOrders, contact FAQs, login, and admin CRUD; then removed `firebase/` and uninstalled `firebase` and `firebase-admin`.

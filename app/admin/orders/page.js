@@ -1,17 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
-import {
-  collection,
-  query,
-  orderBy,
-  onSnapshot,
-  updateDoc,
-  doc,
-  runTransaction,
-  deleteDoc,
-} from "firebase/firestore";
-import { db } from "../../../firebase/firebase";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
   Search,
@@ -100,35 +89,30 @@ export default function AdminOrdersPage() {
   const [deleting, setDeleting] = useState(false);
 
   /* =======================================================
-     FIRESTORE LISTENER
+     LOAD ORDERS & POLLING
   ======================================================= */
 
-  useEffect(() => {
-    const q = query(
-      collection(db, "storesorders"),
-      orderBy("date", "desc")
-    );
-
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const list = snapshot.docs.map((item) => ({
-          firestoreId: item.id,
-          ...item.data(),
-        }));
-
-        setOrders(list);
-        setLoading(false);
-      },
-      (error) => {
-        console.error("Failed to load orders:", error);
-        toast.error("Failed to load orders.");
-        setLoading(false);
+  const fetchOrders = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/orders", { cache: "no-store" });
+      if (!res.ok) {
+        throw new Error("Failed to load orders");
       }
-    );
-
-    return () => unsubscribe();
+      const data = await res.json();
+      setOrders(Array.isArray(data.orders) ? data.orders : []);
+    } catch (error) {
+      console.error("Failed to load orders:", error);
+      toast.error("Failed to load orders.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchOrders();
+    const timer = setInterval(fetchOrders, 30000);
+    return () => clearInterval(timer);
+  }, [fetchOrders]);
 
   /* =======================================================
      LOCAL UPDATE
@@ -160,80 +144,23 @@ export default function AdminOrdersPage() {
     value
   ) => {
     try {
-      await updateDoc(
-        doc(db, "storesorders", firestoreId),
-        {
-          clientName: value,
-        }
-      );
+      const res = await fetch(`/api/admin/orders/${firestoreId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clientName: value }),
+      });
 
+      if (!res.ok) {
+        const errPayload = await res.json().catch(() => ({}));
+        throw new Error(errPayload.error || "Failed to update customer name.");
+      }
+
+      updateLocalOrderField(firestoreId, "clientName", value);
       toast.success("Customer name updated.");
     } catch (error) {
       console.error(error);
       toast.error("Failed to update customer name.");
     }
-  };
-
-  /* =======================================================
-     REDUCE STOCK
-  ======================================================= */
-
-  const reduceProductStock = async (order) => {
-    await runTransaction(db, async (transaction) => {
-      for (const item of order.items || []) {
-        const productRef = doc(
-          db,
-          "products",
-          item.productId
-        );
-
-        const productSnap =
-          await transaction.get(productRef);
-
-        if (!productSnap.exists()) {
-          throw new Error(
-            `Product not found: ${item.productId}`
-          );
-        }
-
-        const product = productSnap.data();
-
-        const updatedVariants = (
-          product.variants || []
-        ).map((variant) => {
-          const sameVolume =
-            variant.volume === item.volume;
-
-          const samePack =
-            (variant.packSize || null) ===
-            (item.packSize || null);
-
-          if (sameVolume && samePack) {
-            const currentStock = Number(
-              variant.stock || 0
-            );
-
-            if (currentStock < Number(item.qty || 0)) {
-              throw new Error(
-                `${product.name} does not have enough stock.`
-              );
-            }
-
-            return {
-              ...variant,
-              stock:
-                currentStock - Number(item.qty || 0),
-            };
-          }
-
-          return variant;
-        });
-
-        transaction.update(productRef, {
-          variants: updatedVariants,
-        });
-      }
-    });
   };
 
   /* =======================================================
@@ -257,31 +184,29 @@ export default function AdminOrdersPage() {
       order.inventoryUpdated === true;
 
     try {
-      /*
-       * Only reduce stock the first time an order
-       * becomes paid.
-       */
-      if (
-        isPaid &&
-        !previousPaymentStatus &&
-        !previousInventoryUpdated
-      ) {
-        await reduceProductStock(order);
+      const res = await fetch(`/api/admin/orders/${firestoreId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paymentStatus: isPaid }),
+      });
+
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(payload.error || "Failed to update payment status.");
       }
 
-      await updateDoc(
-        doc(db, "storesorders", firestoreId),
-        {
-          paymentStatus: isPaid,
-          inventoryUpdated:
-            isPaid || previousInventoryUpdated,
-        }
-      );
+      const nextInventoryUpdated =
+        payload.order?.inventoryUpdated ?? (isPaid || previousInventoryUpdated);
 
       updateLocalOrderField(
         firestoreId,
         "paymentStatus",
         isPaid
+      );
+      updateLocalOrderField(
+        firestoreId,
+        "inventoryUpdated",
+        nextInventoryUpdated
       );
 
       if (selectedOrder?.firestoreId === firestoreId) {
@@ -290,8 +215,7 @@ export default function AdminOrdersPage() {
             ? {
                 ...prev,
                 paymentStatus: isPaid,
-                inventoryUpdated:
-                  isPaid || previousInventoryUpdated,
+                inventoryUpdated: nextInventoryUpdated,
               }
             : prev
         );
@@ -313,6 +237,11 @@ export default function AdminOrdersPage() {
         "paymentStatus",
         previousPaymentStatus
       );
+      updateLocalOrderField(
+        firestoreId,
+        "inventoryUpdated",
+        previousInventoryUpdated
+      );
 
       if (selectedOrder?.firestoreId === firestoreId) {
         setSelectedOrder((prev) =>
@@ -320,6 +249,7 @@ export default function AdminOrdersPage() {
             ? {
                 ...prev,
                 paymentStatus: previousPaymentStatus,
+                inventoryUpdated: previousInventoryUpdated,
               }
             : prev
         );
@@ -341,12 +271,20 @@ export default function AdminOrdersPage() {
     try {
       setDeleting(true);
 
-      await deleteDoc(
-        doc(
-          db,
-          "storesorders",
-          orderToDelete.firestoreId
-        )
+      const res = await fetch(
+        `/api/admin/orders/${orderToDelete.firestoreId}`,
+        {
+          method: "DELETE",
+        }
+      );
+
+      if (!res.ok) {
+        const errPayload = await res.json().catch(() => ({}));
+        throw new Error(errPayload.error || "Failed to delete order.");
+      }
+
+      setOrders((prev) =>
+        prev.filter((item) => item.firestoreId !== orderToDelete.firestoreId)
       );
 
       toast.success("Order deleted successfully.");

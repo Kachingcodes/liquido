@@ -1,14 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import {
-  collection,
-  query,
-  orderBy,
-  onSnapshot,
-} from "firebase/firestore";
+import { useCallback, useEffect, useState } from "react";
 
-import { db } from "../../../../firebase/firebase";
+const POLL_INTERVAL_MS = 30000;
 
 export default function useDashboardData() {
   const [orders, setOrders] = useState([]);
@@ -25,158 +19,38 @@ export default function useDashboardData() {
 
   const [error, setError] = useState(null);
 
-  useEffect(() => {
-    // ----------------------------------------
-    // ORDERS
-    // ----------------------------------------
-
-    const ordersQuery = query(
-      collection(db, "storesorders"),
-      orderBy("date", "desc")
-    );
-
-    const unsubscribeOrders = onSnapshot(
-      ordersQuery,
-      (snapshot) => {
-        setOrders(
-          snapshot.docs.map((doc) => ({
-            id: doc.id,
-            ...doc.data(),
-          }))
-        );
-
-        setLoadingOrders(false);
-      },
-      (err) => {
-        console.error("Dashboard orders error:", err);
-        setError(err);
-        setLoadingOrders(false);
+  const fetchDashboard = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/dashboard", { cache: "no-store" });
+      if (!res.ok) {
+        const payload = await res.json().catch(() => ({}));
+        throw new Error(payload.error || "Failed to load dashboard data");
       }
-    );
 
-    // ----------------------------------------
-    // BULK ORDERS
-    // ----------------------------------------
-
-    const bulkOrdersQuery = query(
-      collection(db, "bulkorders"),
-      orderBy("createdAt", "desc")
-    );
-
-    const unsubscribeBulkOrders = onSnapshot(
-      bulkOrdersQuery,
-      (snapshot) => {
-        setBulkOrders(
-          snapshot.docs.map((doc) => ({
-            id: doc.id,
-            ...doc.data(),
-          }))
-        );
-
-        setLoadingBulkOrders(false);
-      },
-      (err) => {
-        console.error("Dashboard bulk orders error:", err);
-        setError(err);
-        setLoadingBulkOrders(false);
-      }
-    );
-
-    // ----------------------------------------
-    // PRODUCTS
-    // ----------------------------------------
-
-    const productsQuery = query(
-      collection(db, "products")
-    );
-
-    const unsubscribeProducts = onSnapshot(
-      productsQuery,
-      (snapshot) => {
-        setProducts(
-          snapshot.docs.map((doc) => ({
-            id: doc.id,
-            ...doc.data(),
-          }))
-        );
-
-        setLoadingProducts(false);
-      },
-      (err) => {
-        console.error("Dashboard products error:", err);
-        setError(err);
-        setLoadingProducts(false);
-      }
-    );
-
-    // ----------------------------------------
-    // INQUIRIES
-    // ----------------------------------------
-
-    const inquiriesQuery = query(
-      collection(db, "contactMessages"),
-      orderBy("createdAt", "desc")
-    );
-
-    const unsubscribeInquiries = onSnapshot(
-      inquiriesQuery,
-      (snapshot) => {
-        setInquiries(
-          snapshot.docs.map((doc) => ({
-            id: doc.id,
-            ...doc.data(),
-          }))
-        );
-
-        setLoadingInquiries(false);
-      },
-      (err) => {
-        console.error("Dashboard inquiries error:", err);
-        setError(err);
-        setLoadingInquiries(false);
-      }
-    );
-
-    // ----------------------------------------
-    // TESTIMONIALS
-    // ----------------------------------------
-
-    const testimonialsQuery = query(
-      collection(db, "testimonials"),
-      orderBy("createdAt", "desc")
-    );
-
-    const unsubscribeTestimonials = onSnapshot(
-      testimonialsQuery,
-      (snapshot) => {
-        setTestimonials(
-          snapshot.docs.map((doc) => ({
-            id: doc.id,
-            ...doc.data(),
-          }))
-        );
-
-        setLoadingTestimonials(false);
-      },
-      (err) => {
-        console.error("Dashboard testimonials error:", err);
-        setError(err);
-        setLoadingTestimonials(false);
-      }
-    );
-
-    // ----------------------------------------
-    // CLEANUP
-    // ----------------------------------------
-
-    return () => {
-      unsubscribeOrders();
-      unsubscribeBulkOrders();
-      unsubscribeProducts();
-      unsubscribeInquiries();
-      unsubscribeTestimonials();
-    };
+      const data = await res.json();
+      setOrders(Array.isArray(data.orders) ? data.orders : []);
+      setBulkOrders(Array.isArray(data.bulkOrders) ? data.bulkOrders : []);
+      setProducts(Array.isArray(data.products) ? data.products : []);
+      setInquiries(Array.isArray(data.inquiries) ? data.inquiries : []);
+      setTestimonials(Array.isArray(data.testimonials) ? data.testimonials : []);
+      setError(null);
+    } catch (err) {
+      console.error("Dashboard data error:", err);
+      setError(err);
+    } finally {
+      setLoadingOrders(false);
+      setLoadingBulkOrders(false);
+      setLoadingProducts(false);
+      setLoadingInquiries(false);
+      setLoadingTestimonials(false);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchDashboard();
+    const timer = setInterval(fetchDashboard, POLL_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [fetchDashboard]);
 
   const loading =
     loadingOrders ||

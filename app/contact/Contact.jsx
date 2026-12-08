@@ -15,12 +15,7 @@ import { assets } from "@/public/assets";
 import { Quicksand } from "next/font/google";
 import { FaWhatsapp } from "react-icons/fa6";
 import Confetti from "react-confetti";
-import { db } from "@/firebase/firebase";
-import {
-  collection,
-  addDoc,
-  serverTimestamp,
-} from "firebase/firestore";
+
 import toast from "react-hot-toast";
 
 const quick = Quicksand({
@@ -103,19 +98,22 @@ const Contact = () => {
     setLoading(true);
 
     try {
-      /* ========================================================
-         SAVE TO FIRESTORE
-      ======================================================== */
-
-      await addDoc(collection(db, "Inquiries"), {
-        type: "ContactMsg",
+      const res = await fetch("/api/inquiries", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "ContactMsg",
           name: formData.name.trim(),
           contact: formData.contact.trim(),
           social: formData.social.trim(),
           message: formData.message.trim(),
-          createdAt: serverTimestamp(),
-          status: "new",
+        }),
       });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Failed to send contact inquiry");
+      }
 
       /* ========================================================
          SUCCESS TOAST

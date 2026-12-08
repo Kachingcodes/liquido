@@ -2,10 +2,10 @@
 
 import React, { useEffect, useState } from "react";
 import { X, CalendarDays, MapPin, Clock, Users, Phone, Mail } from "lucide-react";
-import { db } from "../../firebase/firebase";
-import { collection, addDoc, serverTimestamp } from "firebase/firestore";
+
 
 export default function BulkBookingModal({ open, onClose }) {
+  const [error, setError] = useState("");
   const [repForm, setRepForm] = useState({
     name: "",
     phone: "",
@@ -35,6 +35,43 @@ export default function BulkBookingModal({ open, onClose }) {
   const handleRepSubmit = async (e) => {
     e.preventDefault();
 
+    setError("");
+
+    if (!repForm.name.trim()) {
+      setError("Name is required");
+      return;
+    }
+
+    if (!repForm.phone.trim()) {
+      setError("Phone is required");
+      return;
+    }
+
+    if (!repForm.eventDate.trim()) {
+      setError("Event Date is required");
+      return;
+    }
+
+    if (!repForm.setupTime.trim()) {
+      setError("Setup Time is required");
+      return;
+    }
+
+    if (!repForm.location.trim()) {
+      setError("Location is required");
+      return;
+    }
+
+    if (!repForm.guests.trim()) {
+      setError("Number of guests is required");
+      return;
+    }
+
+    if (!repForm.drinks.trim()) {
+      setError("Drinks is required");
+      return;
+    }
+
     if (submitting) return;
 
     setSubmitting(true);
@@ -45,24 +82,28 @@ export default function BulkBookingModal({ open, onClose }) {
           ? repForm.otherEventType
           : repForm.eventType;
 
-      // Save to Firestore
-      await addDoc(collection(db, "bulkOrders"), {
-        name: repForm.name,
-        phone: repForm.phone,
-        email: repForm.email,
-        eventType: finalEventType,
-        eventDate: repForm.eventDate,
-        setupTime: repForm.setupTime,
-        location: repForm.location,
-        guests: repForm.guests || "Not specified",
-        drinks: repForm.drinks,
-        chilledDrinks: repForm.chilledDrinks,
-        notes: repForm.notes || "",
-        price: 0,
-        paid: false,
-        status: "new",
-        createdAt: serverTimestamp(),
+      const res = await fetch("/api/bulk-orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: repForm.name,
+          phone: repForm.phone,
+          email: repForm.email,
+          eventType: finalEventType,
+          eventDate: repForm.eventDate,
+          setupTime: repForm.setupTime,
+          location: repForm.location,
+          guests: repForm.guests || "Not specified",
+          drinks: repForm.drinks,
+          chilledDrinks: repForm.chilledDrinks,
+          notes: repForm.notes || "",
+        }),
       });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Failed to submit bulk order");
+      }
 
       // WhatsApp message
       const phoneNum = "2347062757706";

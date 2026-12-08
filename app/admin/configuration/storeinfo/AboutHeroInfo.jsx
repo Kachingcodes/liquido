@@ -2,13 +2,6 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import {
-  doc,
-  getDoc,
-  setDoc,
-  serverTimestamp,
-} from "firebase/firestore";
-import { db } from "../../../../firebase/firebase";
-import {
   Upload,
   Trash2,
   Save,
@@ -142,47 +135,50 @@ const AboutHeroInfo = () => {
   useEffect(() => {
     const fetchAboutInfo = async () => {
       try {
-        const aboutRef = doc(db, "store_info", "about_info");
+        const res = await fetch("/api/admin/store-info/about_info", {
+          cache: "no-store",
+        });
 
-        const snapshot = await getDoc(aboutRef);
-
-        if (snapshot.exists()) {
-          const data = snapshot.data();
-
-          setFormData({
-            about_hero: {
-              ...DEFAULT_DATA.about_hero,
-              ...(data.about_hero || {}),
-            },
-
-            about_value1: {
-              ...DEFAULT_DATA.about_value1,
-              ...(data.about_value1 || {}),
-            },
-
-            about_value2: {
-              ...DEFAULT_DATA.about_value2,
-              ...(data.about_value2 || {}),
-            },
-
-            about_value3: {
-              ...DEFAULT_DATA.about_value3,
-              ...(data.about_value3 || {}),
-            },
-
-            about_promise_label:
-              data.about_promise_label ||
-              DEFAULT_DATA.about_promise_label,
-
-            about_promise_title:
-              data.about_promise_title ||
-              DEFAULT_DATA.about_promise_title,
-
-            about_promise_icon:
-              data.about_promise_icon ||
-              DEFAULT_DATA.about_promise_icon,
-          });
+        if (!res.ok) {
+          throw new Error("Failed to load About information");
         }
+
+        const payload = await res.json();
+        const data = payload.data || {};
+
+        setFormData({
+          about_hero: {
+            ...DEFAULT_DATA.about_hero,
+            ...(data.about_hero || {}),
+          },
+
+          about_value1: {
+            ...DEFAULT_DATA.about_value1,
+            ...(data.about_value1 || {}),
+          },
+
+          about_value2: {
+            ...DEFAULT_DATA.about_value2,
+            ...(data.about_value2 || {}),
+          },
+
+          about_value3: {
+            ...DEFAULT_DATA.about_value3,
+            ...(data.about_value3 || {}),
+          },
+
+          about_promise_label:
+            data.about_promise_label ||
+            DEFAULT_DATA.about_promise_label,
+
+          about_promise_title:
+            data.about_promise_title ||
+            DEFAULT_DATA.about_promise_title,
+
+          about_promise_icon:
+            data.about_promise_icon ||
+            DEFAULT_DATA.about_promise_icon,
+        });
       } catch (error) {
         console.error("Error loading About information:", error);
 
@@ -423,27 +419,22 @@ const AboutHeroInfo = () => {
 
         about_promise_icon:
           formData.about_promise_icon,
-
-        updatedAt: serverTimestamp(),
       };
 
       /* ========================================================
-         SAVE TO FIRESTORE
+         SAVE TO POSTGRESQL
       ======================================================== */
 
-      const aboutRef = doc(
-        db,
-        "store_info",
-        "about_info"
-      );
+      const saveRes = await fetch("/api/admin/store-info/about_info", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(dataToSave),
+      });
 
-      await setDoc(
-        aboutRef,
-        dataToSave,
-        {
-          merge: true,
-        }
-      );
+      if (!saveRes.ok) {
+        const errPayload = await saveRes.json().catch(() => ({}));
+        throw new Error(errPayload.error || "Failed to save About section.");
+      }
 
       /* ========================================================
          UPDATE LOCAL STATE

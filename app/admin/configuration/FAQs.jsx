@@ -1,9 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { collection, onSnapshot, query, addDoc,
-  updateDoc, deleteDoc, doc } from "firebase/firestore";
-import { db } from "../../../firebase/firebase";
 import { AnimatePresence, motion } from "framer-motion";
 import { Search, MoreVertical, X } from "lucide-react";
 
@@ -22,21 +19,21 @@ export default function Faqs() {
   });
 
   // ----------------------------
-  // Firestore Listener
+  // Load FAQs
   // ----------------------------
+  const fetchFaqs = async () => {
+    try {
+      const res = await fetch("/api/admin/faqs", { cache: "no-store" });
+      if (!res.ok) throw new Error("Failed to load FAQs");
+      const data = await res.json();
+      setFaqs(Array.isArray(data.faqs) ? data.faqs : []);
+    } catch (err) {
+      console.error("Failed to fetch FAQs:", err);
+    }
+  };
+
   useEffect(() => {
-    const q = query(collection(db, "faqs"));
-
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      setFaqs(
-        snapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-        }))
-      );
-    });
-
-    return () => unsubscribe();
+    fetchFaqs();
   }, []);
 
   // ----------------------------
@@ -94,17 +91,33 @@ export default function Faqs() {
       }
 
       if (editingFaq) {
-        await updateDoc(doc(db, "faqs", editingFaq.id), {
-          question: form.question,
-          answer: form.answer,
-          active: form.active,
+        const res = await fetch(`/api/admin/faqs/${editingFaq.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            question: form.question,
+            answer: form.answer,
+            active: form.active,
+          }),
         });
+        if (!res.ok) throw new Error("Failed to update FAQ");
+        const data = await res.json();
+        setFaqs((prev) =>
+          prev.map((item) => (item.id === editingFaq.id ? data.faq : item))
+        );
       } else {
-        await addDoc(collection(db, "faqs"), {
-          question: form.question,
-          answer: form.answer,
-          active: form.active,
+        const res = await fetch("/api/admin/faqs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            question: form.question,
+            answer: form.answer,
+            active: form.active,
+          }),
         });
+        if (!res.ok) throw new Error("Failed to create FAQ");
+        const data = await res.json();
+        setFaqs((prev) => [...prev, data.faq]);
       }
 
       setDrawerOpen(false);
@@ -118,9 +131,18 @@ export default function Faqs() {
   // ----------------------------
   const toggleStatus = async (faq) => {
     try {
-      await updateDoc(doc(db, "faqs", faq.id), {
-        active: !faq.active,
+      const nextActive = !faq.active;
+      const res = await fetch(`/api/admin/faqs/${faq.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ active: nextActive }),
       });
+      if (!res.ok) throw new Error("Failed to toggle FAQ status");
+      setFaqs((prev) =>
+        prev.map((item) =>
+          item.id === faq.id ? { ...item, active: nextActive } : item
+        )
+      );
     } catch (err) {
       console.error(err);
     }
@@ -131,7 +153,11 @@ export default function Faqs() {
   // ----------------------------
   const handleDelete = async (id) => {
     try {
-      await deleteDoc(doc(db, "faqs", id));
+      const res = await fetch(`/api/admin/faqs/${id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) throw new Error("Failed to delete FAQ");
+      setFaqs((prev) => prev.filter((item) => item.id !== id));
     } catch (err) {
       console.error(err);
     }
@@ -542,6 +568,65 @@ export default function Faqs() {
 
             </motion.div>
 
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* DELETE MODAL */}
+      <AnimatePresence>
+        {deleteModal && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/40 z-[60]"
+              onClick={() => setDeleteModal(false)}
+            />
+
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.9 }}
+              className="fixed left-1/2 top-1/2 z-[61] w-[92%] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-3xl bg-white shadow-2xl"
+            >
+              <div className="p-6 md:p-7">
+                <h2 className="text-xl md:text-2xl font-bold">
+                  Delete FAQ?
+                </h2>
+
+                <p className="text-gray-500 mt-3">
+                  This will permanently remove{" "}
+                  <span className="font-semibold">
+                    {editingFaq?.question}
+                  </span>.
+                </p>
+
+                <p className="text-red-500 text-sm mt-2">
+                  This action cannot be undone.
+                </p>
+
+                <div className="flex gap-3 mt-8">
+                  <button
+                    onClick={() => setDeleteModal(false)}
+                    className="flex-1 h-11 rounded-xl border"
+                  >
+                    Cancel
+                  </button>
+
+                  <button
+                    onClick={async () => {
+                      await handleDelete(editingFaq.id);
+                      setDeleteModal(false);
+                      setDrawerOpen(false);
+                    }}
+                    className="flex-1 h-11 rounded-xl bg-red-600 text-white hover:bg-red-700"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            </motion.div>
           </>
         )}
       </AnimatePresence>

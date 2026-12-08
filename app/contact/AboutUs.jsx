@@ -23,8 +23,6 @@ import {
   Award,
   Leaf,
 } from "lucide-react";
-import { doc, onSnapshot } from "firebase/firestore";
-import { db } from "@/firebase/firebase";
 import { CldImage } from "next-cloudinary";
 
 const quick = Quicksand({
@@ -122,66 +120,62 @@ const About = () => {
   ========================================================== */
 
   useEffect(() => {
-    const aboutRef = doc(db, "store_info", "about_info");
+    let active = true;
 
-    const unsubscribe = onSnapshot(
-      aboutRef,
-      (snapshot) => {
-        if (snapshot.exists()) {
-          const data = snapshot.data();
+    async function fetchAboutInfo() {
+      try {
+        const res = await fetch("/api/store-info/about_info");
+        if (!active) return;
 
-          setAboutData({
-            about_hero: {
-              ...DEFAULT_DATA.about_hero,
-              ...(data.about_hero || {}),
-            },
-
-            about_value1: {
-              ...DEFAULT_DATA.about_value1,
-              ...(data.about_value1 || {}),
-            },
-
-            about_value2: {
-              ...DEFAULT_DATA.about_value2,
-              ...(data.about_value2 || {}),
-            },
-
-            about_value3: {
-              ...DEFAULT_DATA.about_value3,
-              ...(data.about_value3 || {}),
-            },
-
-            about_promise_label:
-              data.about_promise_label ||
-              DEFAULT_DATA.about_promise_label,
-
-            about_promise_title:
-              data.about_promise_title ||
-              DEFAULT_DATA.about_promise_title,
-
-            about_promise_icon:
-              data.about_promise_icon ||
-              DEFAULT_DATA.about_promise_icon,
-          });
+        if (res.ok) {
+          const json = await res.json();
+          const data = json?.data || {};
+          if (Object.keys(data).length > 0) {
+            setAboutData({
+              about_hero: {
+                ...DEFAULT_DATA.about_hero,
+                ...(data.about_hero || {}),
+              },
+              about_value1: {
+                ...DEFAULT_DATA.about_value1,
+                ...(data.about_value1 || {}),
+              },
+              about_value2: {
+                ...DEFAULT_DATA.about_value2,
+                ...(data.about_value2 || {}),
+              },
+              about_value3: {
+                ...DEFAULT_DATA.about_value3,
+                ...(data.about_value3 || {}),
+              },
+              about_promise_label:
+                data.about_promise_label ||
+                DEFAULT_DATA.about_promise_label,
+              about_promise_title:
+                data.about_promise_title ||
+                DEFAULT_DATA.about_promise_title,
+              about_promise_icon:
+                data.about_promise_icon ||
+                DEFAULT_DATA.about_promise_icon,
+            });
+          } else {
+            setAboutData(DEFAULT_DATA);
+          }
         } else {
           setAboutData(DEFAULT_DATA);
         }
-
-        setLoading(false);
-      },
-
-      (error) => {
-        console.error(
-          "Error loading About section:",
-          error
-        );
-
-        setAboutData(DEFAULT_DATA);
-        setLoading(false);
+      } catch (error) {
+        console.error("Error loading About section:", error);
+        if (active) setAboutData(DEFAULT_DATA);
+      } finally {
+        if (active) setLoading(false);
       }
-    );
+    }
 
-    return () => unsubscribe();
+    fetchAboutInfo();
+    return () => {
+      active = false;
+    };
   }, []);
 
   /* ==========================================================

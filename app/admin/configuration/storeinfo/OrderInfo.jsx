@@ -2,13 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  doc,
-  getDoc,
-  setDoc,
-  serverTimestamp,
-} from "firebase/firestore";
-import { db } from "../../../../firebase/firebase";
-import {
   ImagePlus,
   X,
   Loader2,
@@ -49,16 +42,6 @@ export default function OrderInfo() {
   const fileInputRef = useRef(null);
 
   // ==========================================
-  // FIRESTORE DOCUMENT
-  // ==========================================
-
-  const homeInfoRef = doc(
-    db,
-    "store_info",
-    "home_info"
-  );
-
-  // ==========================================
   // FETCH EXISTING ORDER INFO
   // ==========================================
 
@@ -67,36 +50,28 @@ export default function OrderInfo() {
       try {
         setLoading(true);
 
-        const snapshot = await getDoc(
-          homeInfoRef
-        );
+        const res = await fetch("/api/admin/store-info/home_info", {
+          cache: "no-store",
+        });
 
-        if (snapshot.exists()) {
-          const data = snapshot.data();
+        if (!res.ok) {
+          throw new Error("Failed to fetch Order information");
+        }
 
-          const orderInfo = data.order_info;
+        const payload = await res.json();
+        const data = payload.data || {};
+        const orderInfo = data.order_info;
 
-          if (orderInfo) {
-            // ------------------------------
-            // Load steps
-            // ------------------------------
+        if (orderInfo) {
+          if (
+            Array.isArray(orderInfo.steps) &&
+            orderInfo.steps.length > 0
+          ) {
+            setSteps(orderInfo.steps);
+          }
 
-            if (
-              Array.isArray(orderInfo.steps) &&
-              orderInfo.steps.length > 0
-            ) {
-              setSteps(orderInfo.steps);
-            }
-
-            // ------------------------------
-            // Load image
-            // ------------------------------
-
-            if (orderInfo.image) {
-              setExistingImage(
-                orderInfo.image
-              );
-            }
+          if (orderInfo.image) {
+            setExistingImage(orderInfo.image);
           }
         }
       } catch (error) {
@@ -295,24 +270,24 @@ export default function OrderInfo() {
       }
 
       // ------------------------------
-      // Save to Firestore
+      // Save to PostgreSQL
       // ------------------------------
 
-      await setDoc(
-        homeInfoRef,
-        {
+      const saveRes = await fetch("/api/admin/store-info/home_info", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
           order_info: {
             steps: steps,
             image: imageData || null,
           },
+        }),
+      });
 
-          updatedAt:
-            serverTimestamp(),
-        },
-        {
-          merge: true,
-        }
-      );
+      if (!saveRes.ok) {
+        const errPayload = await saveRes.json().catch(() => ({}));
+        throw new Error(errPayload.error || "Failed to save Order information.");
+      }
 
       // ------------------------------
       // Clean preview

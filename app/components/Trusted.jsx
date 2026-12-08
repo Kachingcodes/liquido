@@ -3,13 +3,6 @@
 import { motion, useAnimation } from "framer-motion";
 import { useEffect, useState } from "react";
 import { Quicksand } from "next/font/google";
-import {
-  collection,
-  getDocs,
-  orderBy,
-  query,
-} from "firebase/firestore";
-import { db } from "../../firebase/firebase";
 
 const quick = Quicksand({
   subsets: ["latin"],
@@ -29,26 +22,11 @@ export default function Trusted() {
   useEffect(() => {
     const fetchTrustedImages = async () => {
       try {
-        const trustedCollection = collection(
-          db,
-          "store_info",
-          "adverts",
-          "trusted"
-        );
-
-        const trustedQuery = query(
-          trustedCollection,
-          orderBy("createdAt", "asc")
-        );
-
-        const snapshot = await getDocs(trustedQuery);
-
-        const fetchedImages = snapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-        }));
-
-        setImages(fetchedImages);
+        const res = await fetch("/api/adverts/trusted");
+        if (res.ok) {
+          const json = await res.json();
+          setImages(json.images || []);
+        }
       } catch (error) {
         console.error(
           "Error fetching trusted images:",

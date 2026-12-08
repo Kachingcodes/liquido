@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { doc, getDoc, updateDoc } from "firebase/firestore";
 import { CldImage } from "next-cloudinary";
 import { toast } from "react-hot-toast";
-import { db } from "../../../../firebase/firebase";
+import { normalizeMinOrderQty, parsePrice } from "@/lib/pricing";
 
 const createEmptySlide = () => ({
   id: crypto.randomUUID(),
@@ -12,6 +11,7 @@ const createEmptySlide = () => ({
   adTitle: "",
   adText: "",
   adDiscount: "",
+  minOrderQty: 1,
   image: {
     publicId: "",
     url: "",
@@ -45,12 +45,13 @@ export default function HeroStoreInfo() {
 
   async function loadHero() {
   try {
-    const snapshot = await getDoc(
-      doc(db, "store_info", "settings")
-    );
+    const res = await fetch("/api/admin/store-info/settings", {
+      cache: "no-store",
+    });
 
-    if (snapshot.exists()) {
-      const heroData = snapshot.data().hero || {};
+    if (res.ok) {
+      const payload = await res.json();
+      const heroData = payload.data?.hero || {};
 
       const slides =
         Array.isArray(heroData.slides) &&
@@ -62,6 +63,7 @@ export default function HeroStoreInfo() {
               adTitle: slide.adTitle || "",
               adText: slide.adText || "",
               adDiscount: slide.adDiscount || "",
+              minOrderQty: normalizeMinOrderQty(slide.minOrderQty, 1),
 
               image: {
                 publicId: slide.image?.publicId || "",
@@ -297,6 +299,19 @@ function addSlide() {
       // Save ONLY clean Firestore values
       // ------------------------------------------
 
+      if (String(slide.price || "").trim() && parsePrice(slide.price) === null) {
+        throw new Error(
+          `Slide "${slide.adTitle || "Promotional Slide"}" has an invalid price "${slide.price}". Use numbers like 2000 or ₦2,000.`
+        );
+      }
+
+      const minOrderQty = Number(slide.minOrderQty ?? 1);
+      if (!Number.isInteger(minOrderQty) || minOrderQty < 1) {
+        throw new Error(
+          `Minimum purchase quantity for "${slide.adTitle || "Promotional Slide"}" must be a whole number of at least 1.`
+        );
+      }
+
       updatedSlides.push({
         id: slide.id || crypto.randomUUID(),
 
@@ -304,6 +319,7 @@ function addSlide() {
         adTitle: slide.adTitle || "",
         adText: slide.adText || "",
         adDiscount: slide.adDiscount || "",
+        minOrderQty,
 
         image: {
           publicId: image?.publicId || "",
@@ -328,15 +344,21 @@ function addSlide() {
     };
 
     // ------------------------------------------
-    // Update Firestore directly
+    // Update PostgreSQL directly
     // ------------------------------------------
 
-    await updateDoc(
-      doc(db, "store_info", "settings"),
-      {
+    const saveRes = await fetch("/api/admin/store-info/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
         hero: updatedHero,
-      }
-    );
+      }),
+    });
+
+    if (!saveRes.ok) {
+      const errPayload = await saveRes.json().catch(() => ({}));
+      throw new Error(errPayload.error || "Failed to update Hero information.");
+    }
 
     // ------------------------------------------
     // Clean up preview URLs
@@ -617,6 +639,36 @@ function addSlide() {
                       placeholder="e.g. ₦50,000"
                       className="w-full rounded-xl border p-3 outline-none focus:border-[#1C4672]"
                     />
+                    <p className="mt-1 text-xs text-gray-500">
+                      Authoritative price shown on the homepage advert and used in cart &amp; checkout.
+                    </p>
+                  </div>
+
+                  {/* Minimum Purchase Qty */}
+
+                  <div>
+                    <label className="mb-2 block font-medium">
+                      Minimum Purchase Quantity
+                    </label>
+
+                    <input
+                      type="number"
+                      min={1}
+                      step={1}
+                      value={slide.minOrderQty ?? 1}
+                      onChange={(e) =>
+                        handleSlideChange(
+                          index,
+                          "minOrderQty",
+                          e.target.value === "" ? "" : Number(e.target.value)
+                        )
+                      }
+                      placeholder="1"
+                      className="w-full rounded-xl border p-3 outline-none focus:border-[#1C4672]"
+                    />
+                    <p className="mt-1 text-xs text-gray-500">
+                      Set to 1 for no restriction, or higher (e.g. 6) to enforce a minimum order.
+                    </p>
                   </div>
 
                   {/* Advertisement Title */}
@@ -783,7 +835,7 @@ function addSlide() {
                         Image selected but not uploaded.
                         It will only be uploaded to
                         Cloudinary when you click
-                        "Update Hero Section".
+                        &quot;Update Hero Section&quot;.
                       </p>
                     )}
 

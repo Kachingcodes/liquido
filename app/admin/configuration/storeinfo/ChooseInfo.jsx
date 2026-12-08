@@ -2,13 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  doc,
-  getDoc,
-  setDoc,
-  serverTimestamp,
-} from "firebase/firestore";
-import { db } from "../../../../firebase/firebase";
-import {
   ImagePlus,
   X,
   Loader2,
@@ -40,16 +33,6 @@ export default function ChooseInfo() {
   const fileInputRef = useRef(null);
 
   // ==========================================
-  // FIRESTORE DOCUMENT
-  // ==========================================
-
-  const homeInfoRef = doc(
-    db,
-    "store_info",
-    "home_info"
-  );
-
-  // ==========================================
   // FETCH EXISTING CHOOSE INFO
   // ==========================================
 
@@ -58,26 +41,30 @@ export default function ChooseInfo() {
       try {
         setLoading(true);
 
-        const snapshot = await getDoc(homeInfoRef);
+        const res = await fetch("/api/admin/store-info/home_info", {
+          cache: "no-store",
+        });
 
-        if (snapshot.exists()) {
-          const data = snapshot.data();
+        if (!res.ok) {
+          throw new Error("Failed to fetch Choose information");
+        }
 
-          const chooseInfo = data.choose_info;
+        const payload = await res.json();
+        const data = payload.data || {};
+        const chooseInfo = data.choose_info;
 
-          if (chooseInfo) {
-            setFields([
-              chooseInfo.text1 || "",
-              chooseInfo.text2 || "",
-              chooseInfo.text3 || "",
-              chooseInfo.text4 || "",
-              chooseInfo.text5 || "",
-              chooseInfo.text6 || "",
-            ]);
+        if (chooseInfo) {
+          setFields([
+            chooseInfo.text1 || "",
+            chooseInfo.text2 || "",
+            chooseInfo.text3 || "",
+            chooseInfo.text4 || "",
+            chooseInfo.text5 || "",
+            chooseInfo.text6 || "",
+          ]);
 
-            if (chooseInfo.image) {
-              setExistingImage(chooseInfo.image);
-            }
+          if (chooseInfo.image) {
+            setExistingImage(chooseInfo.image);
           }
         }
       } catch (error) {
@@ -232,9 +219,10 @@ export default function ChooseInfo() {
       // inside home_info document
       // ----------------------------------------
 
-      await setDoc(
-        homeInfoRef,
-        {
+      const saveRes = await fetch("/api/admin/store-info/home_info", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
           choose_info: {
             text1: fields[0],
             text2: fields[1],
@@ -244,13 +232,13 @@ export default function ChooseInfo() {
             text6: fields[5],
             image: imageData || null,
           },
+        }),
+      });
 
-          updatedAt: serverTimestamp(),
-        },
-        {
-          merge: true,
-        }
-      );
+      if (!saveRes.ok) {
+        const errPayload = await saveRes.json().catch(() => ({}));
+        throw new Error(errPayload.error || "Failed to save Choose information.");
+      }
 
       // ----------------------------------------
       // Clean up local preview

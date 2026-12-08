@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useStore } from "../context/StoreContext";
 import { motion, AnimatePresence } from "framer-motion";
 import toast from "react-hot-toast";
@@ -7,12 +7,11 @@ import { Quicksand } from "next/font/google";
 import ProductImage from "../liquidostores/components/ProductImage";
 import { assets } from "@/public/assets";
 import Image from "next/image";
-import { db } from "../../firebase/firebase"; // your Firebase config
-import { collection, addDoc, Timestamp, doc,
-   getDoc, getDocs, updateDoc, onSnapshot, query } from "firebase/firestore";
+
 import { useRouter } from "next/navigation";
 import { Banknote, Landmark, CreditCard, Check } from "lucide-react";
 import StepCard from "./StepCard";
+import { normalizeMinOrderQty, validateCartMinimums } from "@/lib/pricing";
 
 const quick = Quicksand({
    subsets: ["latin"],
@@ -32,26 +31,167 @@ const StepWrapper = ({ children }) => (
   </motion.div>
 );
 
+async function submitCheckoutOrder({
+  cart,
+  summary,
+  location,
+  time,
+  payment,
+  deliverySlots,
+  setCart,
+  setSubmitError,
+  router,
+}) {
+  if (cart.length === 0) return;
+
+  const minCheck = validateCartMinimums(cart);
+  if (!minCheck.valid) {
+    const msg = minCheck.violations[0].message;
+    setSubmitError(msg);
+    toast.error(msg);
+    return;
+  }
+
+  setSubmitError("");
+  const orderId = Date.now().toString();
+
+  const order = {
+    id: orderId,
+    items: cart,
+    total: summary.total,
+    date: { seconds: Math.floor(Date.now() / 1000) },
+    location,
+    time,
+    payment,
+  };
+
+  try {
+    const res = await fetch("/api/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: orderId,
+        items: cart,
+        total: summary.total,
+        location,
+        time,
+        payment,
+      }),
+    });
+
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || "Failed to place order");
+    }
+
+    const payload = await res.json().catch(() => ({}));
+    if (payload.order) {
+      order.id = payload.order.id || order.id;
+      if (Array.isArray(payload.order.items)) {
+        order.items = payload.order.items;
+      }
+      if (Number.isFinite(Number(payload.order.total))) {
+        order.total = Number(payload.order.total);
+      }
+    }
+
+    const existingOrders =
+      JSON.parse(localStorage.getItem("orders")) || [];
+
+    existingOrders.push(order);
+
+    localStorage.setItem(
+      "orders",
+      JSON.stringify(existingOrders)
+    );
+
+    const whatsappMsg = encodeURIComponent(
+      `New Order
+          Items:
+          ${order.items
+            .map(
+              (i) =>
+          `${i.name}
+          ${i.volume}${i.packSize ? ` | Pack of ${i.packSize}` : ""}
+          Qty: ${i.qty}
+          ₦${(Number(i.price) * i.qty).toLocaleString()}`
+            )
+            .join("\n\n")}
+
+          Total: ₦${Number(order.total).toLocaleString()}
+
+          Location: ${location}
+
+          Delivery: ${deliverySlots.find((s) => s.value === time)?.label}
+
+          Payment: ${payment}`
+    );
+
+    const whatsappUrl = `whatsapp://send?phone=2347062757706&text=${whatsappMsg}`;
+
+    toast.success("Order placed successfully!");
+
+    window.location.assign(whatsappUrl);
+
+    setTimeout(() => {
+      setCart([]);
+      localStorage.removeItem("checkout-progress");
+      router.push("/pastOrders");
+    }, 3000);
+
+  } catch (err) {
+    console.error(err);
+    const msg = err?.message || "Failed to place order. Please try again.";
+    setSubmitError(msg);
+    toast.error(msg);
+  }
+}
+
+const emptySubscribe = () => () => {};
+
+function readCheckoutProgress() {
+  if (typeof window === "undefined") {
+    return { step: 1, location: "", time: "", payment: "" };
+  }
+
+  try {
+    const saved = JSON.parse(localStorage.getItem("checkout-progress"));
+    if (saved) {
+      return {
+        step: saved.step || 1,
+        location: saved.location || "",
+        time: saved.time || "",
+        payment: saved.payment || "",
+      };
+    }
+  } catch {
+    // Ignore invalid stored progress
+  }
+
+  return { step: 1, location: "", time: "", payment: "" };
+}
+
 // -------------------- CHECKOUT PAGE --------------------
 export default function CheckoutPage() {
   const { cart, setCart, cartLoaded } = useStore();
   const router = useRouter();
 
   // -------------------- STATES --------------------
-  const [step, setStep] = useState(1);
-  const [location, setLocation] = useState("");
-  const [time, setTime] = useState("");
-  const [payment, setPayment] = useState("");
-  const [summary, setSummary] = useState({
-    subtotal: 0,
-    delivery: 0,
-    total: 0,
-  });
-  const [isLoaded, setIsLoaded] = useState(false);
+  const [initialProgress] = useState(() => readCheckoutProgress());
+  const [step, setStep] = useState(initialProgress.step);
+  const [location, setLocation] = useState(initialProgress.location);
+  const [time, setTime] = useState(initialProgress.time);
+  const [payment, setPayment] = useState(initialProgress.payment);
+  const isLoaded = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
 
   // Delivery Fees
   const [deliveryFees, setDeliveryFees] = useState([]);
   const [loadingDelivery, setLoadingDelivery] = useState(true);
+  const [submitError, setSubmitError] = useState("");
 
   const locations = deliveryFees.map((item) => item.name);
 
@@ -91,41 +231,36 @@ export default function CheckoutPage() {
   const deliverySlots = generateSlots();
 
   // -------------------- LOAD DELIVERY FEES --------------------
- useEffect(() => {
-  const unsubscribe = onSnapshot(
-    collection(db, "deliveryFees"),
-    (snapshot) => {
-      const fees = snapshot.docs
-        .map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-        }))
-        .filter((item) => item.active);
-
-      setDeliveryFees(fees);
-      setLoadingDelivery(false);
-    },
-    (error) => {
-      console.error("Error loading delivery fees:", error);
-      setLoadingDelivery(false);
-    }
-  );
-
-  return () => unsubscribe();
-}, []);
-
-  // -------------------- LOCAL STORAGE RESTORE --------------------
   useEffect(() => {
-    const saved = JSON.parse(localStorage.getItem("checkout-progress"));
+    let active = true;
 
-    if (saved) {
-      setLocation(saved.location || "");
-      setTime(saved.time || "");
-      setPayment(saved.payment || "");
-      setStep(saved.step || 1);
+    async function loadDeliveryFees() {
+      try {
+        const res = await fetch("/api/delivery-fees", { cache: "no-store" });
+        if (!res.ok) {
+          throw new Error("Failed to load delivery fees");
+        }
+        const data = await res.json();
+        const fees = (Array.isArray(data.deliveryFees) ? data.deliveryFees : []).filter(
+          (item) => item.active
+        );
+        if (active) {
+          setDeliveryFees(fees);
+        }
+      } catch (error) {
+        console.error("Error loading delivery fees:", error);
+      } finally {
+        if (active) {
+          setLoadingDelivery(false);
+        }
+      }
     }
 
-    setIsLoaded(true);
+    loadDeliveryFees();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   // -------------------- LOCAL STORAGE SAVE --------------------
@@ -144,7 +279,7 @@ export default function CheckoutPage() {
   }, [step, location, time, payment, isLoaded]);
 
   // -------------------- SUMMARY --------------------
-  useEffect(() => {
+  const summary = useMemo(() => {
     const subtotal = cart.reduce(
       (sum, item) => sum + Number(item.price) * item.qty,
       0
@@ -153,11 +288,11 @@ export default function CheckoutPage() {
     const delivery =
       deliveryFees.find((item) => item.name === location)?.fees || 0;
 
-    setSummary({
+    return {
       subtotal,
       delivery,
       total: subtotal + delivery,
-    });
+    };
   }, [cart, location, deliveryFees]);
 
   // -------------------- BUTTON VALIDATION --------------------
@@ -172,83 +307,21 @@ export default function CheckoutPage() {
     setStep(step + 1);
   };
 
-  // -------------------- PLACE ORDER --------------------
-  const placeOrder = async () => {
-    if (cart.length === 0) return;
+  const cartValidation = useMemo(() => validateCartMinimums(cart), [cart]);
 
-    const order = {
-      id: Date.now().toString(),
-      items: cart,
-      total: summary.total,
-      date: Timestamp.now(),
+  // -------------------- PLACE ORDER --------------------
+  const placeOrder = () =>
+    submitCheckoutOrder({
+      cart,
+      summary,
       location,
       time,
       payment,
-    };
-
-    try {
-      await addDoc(collection(db, "storesorders"), {
-        id: order.id,
-        items: cart,
-        total: summary.total,
-        date: Timestamp.now(),
-        location,
-        time,
-        payment,
-        clientName: "",
-        paymentStatus: false,
-        inventoryUpdated: false,
-      });
-
-      const existingOrders =
-        JSON.parse(localStorage.getItem("orders")) || [];
-
-      existingOrders.push(order);
-
-      localStorage.setItem(
-        "orders",
-        JSON.stringify(existingOrders)
-      );
-
-      const whatsappMsg = encodeURIComponent(
-        `New Order
-          Items:
-          ${cart
-            .map(
-              (i) =>
-          `${i.name}
-          ${i.volume}${i.packSize ? ` | Pack of ${i.packSize}` : ""}
-          Qty: ${i.qty}
-          ₦${(Number(i.price) * i.qty).toLocaleString()}`
-            )
-            .join("\n\n")}
-
-          Total: ₦${summary.total.toLocaleString()}
-
-          Location: ${location}
-
-          Delivery: ${deliverySlots.find((s) => s.value === time)?.label}
-
-          Payment: ${payment}`
-      );
-
-      const whatsappUrl = `whatsapp://send?phone=2347062757706&text=${whatsappMsg}`;
-
-      toast.success("Order placed successfully!");
-
-      window.location.href = whatsappUrl;
-
-      setTimeout(() => {
-        setCart([]);
-        localStorage.removeItem("checkout-progress");
-        router.push("/pastOrders");
-      }, 3000);
-
-    } catch (err) {
-      console.error(err);
-      toast.error("Failed to place order. Please try again.");
-    }
-  };
+      deliverySlots,
+      setCart,
+      setSubmitError,
+      router,
+    });
 
   if (!isLoaded || !cartLoaded) return null;
 
@@ -702,12 +775,18 @@ return (
                     nextButton={
                       <button
                         onClick={placeOrder}
-                        className="px-4 h-10 md:px-10 md:h-14 rounded-xl bg-green-600 hover:bg-green-700 text-white font-lightbold md:font-bold shadow-lg transition-all"
+                        disabled={!cartValidation.valid || cart.length === 0}
+                        className="px-4 h-10 md:px-10 md:h-14 rounded-xl bg-green-600 hover:bg-green-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-lightbold md:font-bold shadow-lg transition-all"
                       >
                         Confirm & Proceed →
                       </button>
                     }
                   >
+                    {(!cartValidation.valid || submitError) && (
+                      <div className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                        {submitError || cartValidation.violations[0]?.message}
+                      </div>
+                    )}
                     {/* Delivery Details */}
 
                     <div className="rounded-2xl border border-gray-200 p-4 md:p-6 bg-gray-50">
@@ -833,10 +912,10 @@ return (
                 <>
                   <div className="space-y-6">
 
-                    {cart.map((item) => (
+                    {cart.map((item, idx) => (
 
                       <div
-                        key={`${item.id}-${item.volume}-${item.packSize}`}
+                        key={`${item.id}-${item.volume}-${item.packSize}-${idx}`}
                         className="flex gap-4 items-start"
                       >
 
@@ -846,7 +925,7 @@ return (
 
                           <ProductImage
                               image={item.image}
-                              alt={item.name}
+                              alt={item.name || item.adTitle}
                               width={100}
                               height={100}
                               className="w-24 h-24 object-contain"
@@ -859,7 +938,7 @@ return (
                         <div className="flex-1">
 
                           <h3 className="font-semibold text-lg">
-                            {item.name}
+                            {item.name || item.adTitle}
                           </h3>
 
                           <p className="text-sm text-gray-500 mt-1">
@@ -867,14 +946,20 @@ return (
                             {item.packSize && ` • Pack of ${item.packSize}`}
                           </p>
 
+                          {normalizeMinOrderQty(item.minOrderQty, 1) > 1 && (
+                            <p className="text-xs font-medium text-amber-700 mt-1">
+                              Minimum order: {normalizeMinOrderQty(item.minOrderQty, 1)} units
+                            </p>
+                          )}
+
                           <div className="flex justify-between mt-3">
 
                             <span className="text-gray-500">
-                              Qty × {item.qty}
+                              Qty × {item.qty} (₦{Number(item.price || 0).toLocaleString()} each)
                             </span>
 
                             <span className="font-bold">
-                              ₦{(Number(item.price) * item.qty).toLocaleString()}
+                              ₦{(Number(item.price || 0) * item.qty).toLocaleString()}
                             </span>
 
                           </div>

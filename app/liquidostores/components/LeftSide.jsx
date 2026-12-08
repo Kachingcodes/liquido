@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import Image from 'next/image';
 import { assets } from '@/public/assets';
 import { Quicksand } from 'next/font/google';
@@ -29,11 +29,11 @@ const LeftSide = () => {
         filterByCategoryAndOption(categories, option);
     };
 
-    const [mounted, setMounted] = useState(false);
-
-useEffect(() => {
-  setMounted(true);
-}, []);
+    const mounted = useSyncExternalStore(
+      () => () => {},
+      () => true,
+      () => false
+    );
 
 
 

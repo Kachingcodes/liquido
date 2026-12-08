@@ -1,8 +1,5 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { collection, onSnapshot, query, getDocs,
-  addDoc, updateDoc, deleteDoc, doc } from "firebase/firestore";
-import { db } from "../../../firebase/firebase";
 import { AnimatePresence, motion } from "framer-motion";
 import { Search, MoreVertical, X, Plus,
   Pencil, Trash2 } from "lucide-react";
@@ -30,37 +27,19 @@ const [optionForm, setOptionForm] = useState({
 
 // LOAD OPTIONS
 
+const fetchCategories = async () => {
+  try {
+    const res = await fetch("/api/admin/categories", { cache: "no-store" });
+    if (!res.ok) throw new Error("Failed to load categories");
+    const data = await res.json();
+    setCategories(Array.isArray(data.categories) ? data.categories : []);
+  } catch (err) {
+    console.error("Failed to fetch categories:", err);
+  }
+};
+
 useEffect(() => {
-  const unsubscribe = onSnapshot(
-    collection(db, "categories"),
-    async (snapshot) => {
-      const categories = await Promise.all(
-        snapshot.docs.map(async (categoryDoc) => {
-          const optionsSnapshot = await getDocs(
-            collection(
-              db,
-              "categories",
-              categoryDoc.id,
-              "options"
-            )
-          );
-
-          return {
-            id: categoryDoc.id,
-            ...categoryDoc.data(),
-            options: optionsSnapshot.docs.map((option) => ({
-              id: option.id,
-              ...option.data(),
-            })),
-          };
-        })
-      );
-
-      setCategories(categories);
-    }
-  );
-
-  return () => unsubscribe();
+  fetchCategories();
 }, []);
 
 // SEARCH
@@ -166,47 +145,35 @@ const saveCategory = async () => {
       // ==========================
       // UPDATE CATEGORY
       // ==========================
-      await updateDoc(
-        doc(db, "categories", editingCategory.id),
-        {
+      const res = await fetch(`/api/admin/categories/${editingCategory.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
           name: categoryForm.name.trim(),
           active: categoryForm.active,
-        }
-      );
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to update category");
     } else {
       // ==========================
-      // CREATE CATEGORY
+      // CREATE CATEGORY + OPTIONS
       // ==========================
-      const categoryRef = await addDoc(
-        collection(db, "categories"),
-        {
+      const res = await fetch("/api/admin/categories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
           name: categoryForm.name.trim(),
           active: categoryForm.active,
-        }
-      );
-
-      // ==========================
-      // CREATE OPTIONS
-      // ==========================
-      if (categoryForm.options.length > 0) {
-        await Promise.all(
-          categoryForm.options.map((option) =>
-            addDoc(
-              collection(
-                db,
-                "categories",
-                categoryRef.id,
-                "options"
-              ),
-              {
-                name: option.name.trim(),
-                active: option.active,
-              }
-            )
-          )
-        );
-      }
+          options: categoryForm.options.map((option) => ({
+            name: option.name.trim(),
+            active: option.active,
+          })),
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to create category");
     }
+
+    await fetchCategories();
 
     // Reset form
     setCategoryForm({
@@ -228,8 +195,12 @@ const deleteCategory = async () => {
   if (!editingCategory) return;
 
   try {
-    await deleteDoc(doc(db, "categories", editingCategory.id));
+    const res = await fetch(`/api/admin/categories/${editingCategory.id}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) throw new Error("Failed to delete category");
 
+    await fetchCategories();
     setDeleteCategoryModal(false);
     setCategoryModalOpen(false);
   } catch (err) {
@@ -273,34 +244,34 @@ const saveOption = async () => {
 
   try {
     if (editingOption) {
-      await updateDoc(
-        doc(
-          db,
-          "categories",
-          editingCategory.id,
-          "options",
-          editingOption.id
-        ),
+      const res = await fetch(
+        `/api/admin/categories/${editingCategory.id}/options/${editingOption.id}`,
         {
-          name: optionForm.name.trim(),
-          active: optionForm.active,
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: optionForm.name.trim(),
+            active: optionForm.active,
+          }),
         }
       );
+      if (!res.ok) throw new Error("Failed to update option");
     } else {
-      await addDoc(
-        collection(
-          db,
-          "categories",
-          editingCategory.id,
-          "options"
-        ),
+      const res = await fetch(
+        `/api/admin/categories/${editingCategory.id}/options`,
         {
-          name: optionForm.name.trim(),
-          active: optionForm.active,
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: optionForm.name.trim(),
+            active: optionForm.active,
+          }),
         }
       );
+      if (!res.ok) throw new Error("Failed to create option");
     }
 
+    await fetchCategories();
     setOptionModalOpen(false);
   } catch (err) {
     console.error(err);
@@ -311,16 +282,15 @@ const deleteOption = async () => {
   if (!editingOption) return;
 
   try {
-    await deleteDoc(
-      doc(
-        db,
-        "categories",
-        editingCategory.id,
-        "options",
-        editingOption.id
-      )
+    const res = await fetch(
+      `/api/admin/categories/${editingCategory.id}/options/${editingOption.id}`,
+      {
+        method: "DELETE",
+      }
     );
+    if (!res.ok) throw new Error("Failed to delete option");
 
+    await fetchCategories();
     setDeleteOptionModal(false);
     setOptionModalOpen(false);
   } catch (err) {
@@ -766,7 +736,7 @@ const categoryOptions = currentCategory?.options || [];
 
                         {categoryForm.options.length === 0 && (
                           <div className="text-center py-8 text-gray-500 rounded-xl border border-dashed">
-                            Click "+" to begin.
+                            Click &quot;+&quot; to begin.
                           </div>
                         )}
                       </div>

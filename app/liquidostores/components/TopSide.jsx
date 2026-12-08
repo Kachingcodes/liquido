@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useSyncExternalStore } from "react";
 import { Search, ArrowLeftIcon, X, ArrowRight, ShoppingCart, Menu,
   Droplets, Sparkles, CookingPot, User, Gem, Car } from "lucide-react";
 import DeskAdvert from "../../shop/DeskAdvert";
@@ -8,8 +8,7 @@ import PhoneAdvert from "../../shop/PhoneAdvert";
 import LeftSide from "./LeftSide";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
-import { collection, onSnapshot, getDocs } from "firebase/firestore";
-import { db } from "@/firebase/firebase";
+
 import { useStore } from "@/app/context/StoreContext";
 
 const TopSide = () => {
@@ -35,7 +34,11 @@ const TopSide = () => {
     const [categories, setCategories] = useState([]);
     const [query, setQuery] = useState("");
     const [categoriesLoaded, setCategoriesLoaded] = useState(false);
-    const [mounted, setMounted] = useState(false);
+    const mounted = useSyncExternalStore(
+        () => () => {},
+        () => true,
+        () => false
+    );
 
     /*
     =========================================================
@@ -111,65 +114,43 @@ const TopSide = () => {
     */
 
     useEffect(() => {
-        const unsubscribe = onSnapshot(
-            collection(db, "categories"),
-            async (snapshot) => {
-                try {
-                    const data = await Promise.all(
-                        snapshot.docs.map(async (categoryDoc) => {
-                            const optionSnapshot = await getDocs(
-                                collection(
-                                    db,
-                                    "categories",
-                                    categoryDoc.id,
-                                    "options"
-                                )
-                            );
+        let active = true;
 
-                            return {
-                                id: categoryDoc.id,
-                                ...categoryDoc.data(),
+        async function loadCategories() {
+            try {
+                const res = await fetch("/api/categories", { cache: "no-store" });
+                if (!res.ok) {
+                    throw new Error("Failed to load categories");
+                }
+                const payload = await res.json();
+                const data = Array.isArray(payload.categories) ? payload.categories : [];
 
-                                options: optionSnapshot.docs
-                                    .map((optionDoc) => ({
-                                        id: optionDoc.id,
-                                        ...optionDoc.data(),
-                                    }))
-                                    .filter(
-                                        (option) =>
-                                            option.active !== false
-                                    )
-                                    .sort((a, b) =>
-                                        a.name.localeCompare(b.name)
-                                    ),
-                            };
-                        })
-                    );
+                if (!active) return;
 
-                    setCategories(
-                        data
-                            .filter(
-                                (category) =>
-                                    category.active !== false
-                            )
-                            .sort((a, b) =>
-                                a.name.localeCompare(b.name)
-                            )
-                    );
-
-                    setCategoriesLoaded(true);
-                } catch (error) {
-                    console.error(
-                        "Error loading categories:",
-                        error
-                    );
-
+                setCategories(
+                    data
+                        .filter((category) => category.active !== false)
+                        .map((category) => ({
+                            ...category,
+                            options: (category.options || [])
+                                .filter((option) => option.active !== false)
+                                .sort((a, b) => a.name.localeCompare(b.name)),
+                        }))
+                        .sort((a, b) => a.name.localeCompare(b.name))
+                );
+                setCategoriesLoaded(true);
+            } catch (error) {
+                console.error("Error loading categories:", error);
+                if (active) {
                     setCategoriesLoaded(true);
                 }
             }
-        );
+        }
 
-        return () => unsubscribe();
+        loadCategories();
+        return () => {
+            active = false;
+        };
     }, []);
 
     /*
@@ -310,9 +291,7 @@ const TopSide = () => {
     =========================================================
     */
 
-    useEffect(() => {
-        setMounted(true);
-    }, []);
+    // Client hydration state managed via useSyncExternalStore above.
 
     /*
     =========================================================

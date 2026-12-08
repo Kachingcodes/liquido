@@ -5,25 +5,10 @@ import { FaXTwitter, FaWhatsapp, FaInstagram, FaTiktok, FaLinkedin } from "react
 import { Quicksand } from "next/font/google";
 import { useStore } from "./../context/StoreContext";
 import Link from "next/link";
-import { doc, getDoc } from "firebase/firestore";
-import { db } from "../../firebase/firebase";
+import toast from "react-hot-toast";
+import { formatNaira, normalizeMinOrderQty, parsePrice } from "@/lib/pricing";
 
-
-
-
-const quick = Quicksand({
-  subsets: ["latin"],
-  weight: ["600"]
-});
-
-export default function Hero() {
-  const { addToCart } = useStore();
-  const [drops, setDrops] = useState([]);
-  const [cartPopup, setCartPopup] = useState(null);
-  const [popupProgress, setPopupProgress] = useState(100);
-  // const router = useRouter();
-
-const emptyHero = {
+const EMPTY_HERO = {
   badge1: "",
   badge2: "",
   heading: "",
@@ -34,7 +19,22 @@ const emptyHero = {
   slides: [],
 };
 
-const [hero, setHero] = useState(emptyHero);
+
+
+
+const quick = Quicksand({
+  subsets: ["latin"],
+  weight: ["600"]
+});
+
+export default function Hero() {
+  const { addToCart, openCart } = useStore();
+  const [drops, setDrops] = useState([]);
+  const [cartPopup, setCartPopup] = useState(null);
+  const [popupProgress, setPopupProgress] = useState(100);
+  // const router = useRouter();
+
+const [hero, setHero] = useState(EMPTY_HERO);
 const [heroLoaded, setHeroLoaded] = useState(false);
 const [index, setIndex] = useState(0);
 
@@ -44,17 +44,14 @@ const autoplayRef = useRef(null);
 useEffect(() => {
   async function loadHero() {
     try {
-      const snapshot = await getDoc(
-        doc(db, "store_info", "settings")
-      );
-
-      if (snapshot.exists()) {
-        const data = snapshot.data();
-
+      const response = await fetch("/api/store-info/settings");
+      if (response.ok) {
+        const result = await response.json();
+        const heroData = result?.data?.hero || {};
         setHero({
-          ...emptyHero,
-          ...data.hero,
-          slides: data.hero?.slides || [],
+          ...EMPTY_HERO,
+          ...heroData,
+          slides: heroData.slides || [],
         });
       }
     } catch (error) {
@@ -68,29 +65,41 @@ useEffect(() => {
 }, []);
 
 function handleOrderNow(product) {
-  const rawPrice = product.price;
+  const numericPrice = parsePrice(product.price);
+  if (numericPrice === null) {
+    toast.error("Price unavailable for this promotional product.");
+    return;
+  }
 
-  // Convert "₦50,000", "50,000", "₦ 50,000" etc. to 50000
-  const numericPrice = Number(
-    String(rawPrice || "")
-      .replace(/₦/g, "")
-      .replace(/,/g, "")
-      .trim()
-  );
+  const minOrderQty = normalizeMinOrderQty(product.minOrderQty, 1);
+  const slideKey = `hero-${product.id || product.adTitle}`;
+  const slideName = product.adTitle || "Promotional Product";
+  const imageObj = product.image?.publicId
+    ? { publicId: product.image.publicId, secureUrl: product.image.url || "" }
+    : product.image?.url || null;
 
   const cartProduct = {
-    ...product,
-    id: product.id || `hero-${product.adTitle}`,
+    id: slideKey,
+    variantId: slideKey,
+    heroSlideId: product.id || "",
+    name: slideName,
+    adTitle: slideName,
+    volume: product.adDiscount || "Promotional Offer",
+    packSize: "",
     price: numericPrice,
-    quantity: 1,
+    minOrderQty,
+    stock: 999,
+    image: imageObj,
   };
 
-  addToCart(cartProduct);
+  addToCart(cartProduct, minOrderQty);
 
   setCartPopup({
     id: cartProduct.id,
-    name: product.adTitle || "Product",
+    name: slideName,
     price: numericPrice,
+    minOrderQty,
+    qty: minOrderQty,
     image: product.image?.url || "",
   });
 
@@ -140,13 +149,26 @@ function startAutoplay() {
 
 useEffect(() => {
   if (!heroLoaded || items.length <= 1) {
-    stopAutoplay();
+    if (autoplayRef.current) {
+      clearInterval(autoplayRef.current);
+      autoplayRef.current = null;
+    }
     return;
   }
 
-  startAutoplay();
+  if (autoplayRef.current) {
+    clearInterval(autoplayRef.current);
+  }
+  autoplayRef.current = setInterval(() => {
+    setIndex((i) => (i + 1) % items.length);
+  }, 5000);
 
-  return stopAutoplay;
+  return () => {
+    if (autoplayRef.current) {
+      clearInterval(autoplayRef.current);
+      autoplayRef.current = null;
+    }
+  };
 }, [heroLoaded, items.length]);
 
    const handleExploreLiquido = () => {
@@ -265,11 +287,17 @@ useEffect(() => {
                           </span>
                         </div>
 
-                        <div className="mt-4 flex items-center gap-2">
+                        <div className="mt-4 flex flex-wrap items-center gap-2">
 
                           <span className="px-3 py-1.5 rounded-lg bg-white text-slate-800 text-xs font-semibold">
-                            {p.price}
+                            {formatNaira(p.price) || p.price}
                           </span>
+
+                          {normalizeMinOrderQty(p.minOrderQty, 1) > 1 && (
+                            <span className="px-2 py-1 rounded-lg bg-amber-400/20 border border-amber-300/40 text-amber-100 text-[10px] font-semibold">
+                              Min order: {normalizeMinOrderQty(p.minOrderQty, 1)}
+                            </span>
+                          )}
 
                           <button
                             type="button"
@@ -433,8 +461,15 @@ useEffect(() => {
                             </div>
 
                             <div className="pt-6 sm:pt-0">
-                              <div className="inline-flex items-center gap-3 mb-3">
-                                <span className="px-3 py-1 rounded-full text-xs font-medium bg-white/10 border border-white/10 text-white">{p.price}</span>
+                              <div className="inline-flex flex-wrap items-center gap-2 mb-3">
+                                <span className="px-3 py-1 rounded-full text-xs font-medium bg-white/10 border border-white/10 text-white">
+                                  {formatNaira(p.price) || p.price}
+                                </span>
+                                {normalizeMinOrderQty(p.minOrderQty, 1) > 1 && (
+                                  <span className="px-3 py-1 rounded-full text-xs font-medium bg-amber-400/20 border border-amber-300/40 text-amber-100">
+                                    Minimum order: {normalizeMinOrderQty(p.minOrderQty, 1)} units
+                                  </span>
+                                )}
                               </div>
                               <h3 className="text-2xl font-bold text-white">{p.adTitle}</h3>
                               <p className="text-white/85 mt-3">{p.adText}</p>
@@ -546,7 +581,12 @@ useEffect(() => {
                   </h4>
 
                   <p className="mt-1 text-sm font-medium text-gray-700">
-                    ₦{Number(cartPopup.price).toLocaleString()}
+                    ₦{Number(cartPopup.price || 0).toLocaleString()}
+                    {Number(cartPopup.minOrderQty || 1) > 1 && (
+                      <span className="ml-2 text-xs text-amber-700">
+                        • Qty {cartPopup.qty} (Min. {cartPopup.minOrderQty})
+                      </span>
+                    )}
                   </p>
 
                 </div>
@@ -566,8 +606,11 @@ useEffect(() => {
                 </button>
 
                 <Link
-                  href="/liquidostores"
-                  onClick={() => setCartPopup(null)}
+                  href="/liquidostores?cart=open"
+                  onClick={() => {
+                    setCartPopup(null);
+                    openCart();
+                  }}
                   className="rounded-xl bg-[#1C4672] px-4 py-2.5 text-center text-sm font-medium text-white transition hover:bg-[#4C86C4]"
                 >
                   Go to Cart
