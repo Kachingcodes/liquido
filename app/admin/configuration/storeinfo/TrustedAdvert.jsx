@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { X, ImagePlus, Loader2, Upload } from "lucide-react";
+import { X, ImagePlus, Loader2, Upload, Trash2 } from "lucide-react";
 import { useAdminAuth } from "../../context/AdminAuthContext";
 
 const CLOUD_NAME =
@@ -10,13 +10,19 @@ const CLOUD_NAME =
 const UPLOAD_PRESET = "liquido_trusted";
 
 export default function TrustedAdvert() {
-  const { can } = useAdminAuth();
-  const canCreate = can("configuration", "create");
+  const { can, canAny } = useAdminAuth();
+  const canCreate = canAny([
+    ["trusted_adverts", "create"],
+    ["configuration", "create"],
+  ]);
+  const canDelete = can("trusted_adverts", "delete");
   const [existingImages, setExistingImages] = useState([]);
   const [selectedImages, setSelectedImages] = useState([]);
 
   const [loadingImages, setLoadingImages] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
+  const [confirmDeleteImage, setConfirmDeleteImage] = useState(null);
   const [message, setMessage] = useState("");
 
   const fileInputRef = useRef(null);
@@ -207,6 +213,42 @@ export default function TrustedAdvert() {
   };
 
   // --------------------------------------------------
+  // DELETE EXISTING IMAGE
+  // --------------------------------------------------
+
+  const handleDeleteExisting = async (image) => {
+    if (!image?.id || !canDelete) return;
+
+    try {
+      setDeletingId(image.id);
+      setMessage("");
+
+      const res = await fetch(
+        `/api/admin/adverts/trusted?id=${encodeURIComponent(image.id)}`,
+        {
+          method: "DELETE",
+        }
+      );
+
+      if (!res.ok) {
+        const errPayload = await res.json().catch(() => ({}));
+        throw new Error(errPayload.error || "Failed to delete trusted advert image.");
+      }
+
+      setExistingImages((prev) => prev.filter((item) => item.id !== image.id));
+      setConfirmDeleteImage(null);
+      setMessage("Trusted advert image deleted successfully.");
+    } catch (error) {
+      console.error("Error deleting trusted advert image:", error);
+      setMessage(
+        error.message || "Something went wrong while deleting the image."
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  // --------------------------------------------------
   // CLEAN UP PREVIEWS
   // --------------------------------------------------
 
@@ -262,35 +304,60 @@ export default function TrustedAdvert() {
           </div>
         ) : (
           <div className="grid grid-cols-2 lg:grid-cols-6 gap-4">
-            {existingImages.map((image) => (
-              <div
-                key={image.id}
-                className="
-                  rounded-xl
-                  overflow-hidden
-                  border
-                  border-gray-200
-                  bg-gray-50
-                "
-              >
-                <div className="w-full h-[150px]">
-                  <img
-                    src={image.secureUrl}
-                    alt={
-                      image.originalFilename ||
-                      "Trusted advert"
-                    }
-                    className="w-full h-full object-contain"
-                  />
-                </div>
+            {existingImages.map((image) => {
+              const isDeleting = deletingId === image.id;
+              return (
+                <div
+                  key={image.id}
+                  className="
+                    rounded-xl
+                    overflow-hidden
+                    border
+                    border-gray-200
+                    bg-gray-50
+                    flex
+                    flex-col
+                  "
+                >
+                  <div className="w-full h-[150px] p-2 bg-white dark:bg-white">
+                    <img
+                      src={image.secureUrl}
+                      alt={
+                        image.originalFilename ||
+                        "Trusted advert"
+                      }
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
 
-                <div className="px-3 py-2 bg-white">
-                  <p className="text-xs text-gray-500 truncate">
-                    {image.originalFilename}
-                  </p>
+                  <div className="px-3 py-2 bg-white border-t border-gray-100 flex items-center justify-between gap-2">
+                    <p
+                      title={image.originalFilename || "Trusted advert"}
+                      className="text-xs text-gray-500 truncate min-w-0"
+                    >
+                      {image.originalFilename || "Trusted advert"}
+                    </p>
+
+                    {canDelete && (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteImage(image)}
+                        disabled={Boolean(deletingId)}
+                        aria-label={`Delete ${image.originalFilename || "trusted image"}`}
+                        title="Delete image"
+                        className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 transition disabled:opacity-50 shrink-0 cursor-pointer"
+                      >
+                        {isDeleting ? (
+                          <Loader2 size={14} className="animate-spin" />
+                        ) : (
+                          <Trash2 size={14} />
+                        )}
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
@@ -300,6 +367,7 @@ export default function TrustedAdvert() {
           ADD NEW IMAGES
       ========================================== */}
 
+      {canCreate && (
       <div className="border-t border-gray-200 pt-6">
 
         <div className="mb-3">
@@ -505,6 +573,86 @@ export default function TrustedAdvert() {
         )}
 
       </div>
+      )}
+
+
+      {/* DELETE CONFIRMATION MODAL */}
+
+      {confirmDeleteImage && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-trusted-image-title"
+        >
+          <div className="bg-white rounded-2xl shadow-xl border border-gray-200 max-w-md w-full p-6 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3
+                  id="delete-trusted-image-title"
+                  className="text-base font-bold text-gray-900"
+                >
+                  Delete Trusted Advert Image?
+                </h3>
+                <p className="text-xs text-gray-500 mt-1">
+                  This logo will be removed from the storefront Trusted By section.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => !deletingId && setConfirmDeleteImage(null)}
+                disabled={Boolean(deletingId)}
+                aria-label="Close confirmation dialog"
+                className="p-1 rounded-lg text-gray-500 hover:bg-gray-100 transition disabled:opacity-50"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="flex items-center gap-3 p-3 rounded-xl bg-gray-50 border border-gray-200">
+              <div className="w-16 h-12 rounded-lg bg-white dark:bg-white border border-gray-200 p-1 flex items-center justify-center shrink-0">
+                <img
+                  src={confirmDeleteImage.secureUrl}
+                  alt={confirmDeleteImage.originalFilename || "Trusted advert"}
+                  className="max-h-full max-w-full object-contain"
+                />
+              </div>
+              <p className="text-xs font-medium text-gray-700 truncate">
+                {confirmDeleteImage.originalFilename || confirmDeleteImage.publicId}
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteImage(null)}
+                disabled={Boolean(deletingId)}
+                className="px-4 py-2 rounded-lg border border-gray-300 text-xs sm:text-sm font-medium text-gray-700 hover:bg-gray-100 transition disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDeleteExisting(confirmDeleteImage)}
+                disabled={Boolean(deletingId)}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs sm:text-sm font-semibold transition disabled:opacity-50 cursor-pointer"
+              >
+                {deletingId === confirmDeleteImage.id ? (
+                  <>
+                    <Loader2 size={14} className="animate-spin" />
+                    Deleting...
+                  </>
+                ) : (
+                  <>
+                    <Trash2 size={14} />
+                    Delete Image
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
 
       {/* MESSAGE */}

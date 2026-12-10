@@ -402,3 +402,143 @@ test("Super Admin bootstrap & complete RBAC workflow: custom roles, permission e
     await query("DELETE FROM admin_users WHERE id = $1", [superAdminId]);
   }
 });
+
+test("Trusted Advert image deletion is gated strictly by trusted_adverts.delete permission", async () => {
+  const { query } = await import("../lib/db.js");
+  const { hashPassword } = await import("../lib/password.js");
+  const { signSessionToken, SESSION_COOKIE_NAME } = await import(
+    "../lib/session-token.js"
+  );
+  const { ensureRbacBootstrapped } = await import("../lib/rbac.js");
+
+  await ensureRbacBootstrapped({ force: true });
+
+  const suffix = Date.now().toString(36);
+  const superId = `test-rbac-ta-super-${suffix}`;
+  const superEmail = `test-rbac-ta-super-${suffix}@liquido.com`;
+  const userEmail = `test-rbac-ta-user-${suffix}@liquido.com`;
+  const roleName = `Test Trusted Advert Role ${suffix}`;
+  const imgId = `test-trusted-${suffix}`;
+  const passwordHash = hashPassword("TestPass123!");
+
+  let customRoleId = null;
+  let customUserId = null;
+
+  try {
+    await query(
+      `INSERT INTO admin_users (id, email, name, password_hash, role_id, is_super_admin, is_active)
+       VALUES ($1, $2, 'TA Super Test', $3, 'role-super-admin', TRUE, TRUE)`,
+      [superId, superEmail, passwordHash]
+    );
+
+    const superToken = await signSessionToken({
+      sub: superId,
+      email: superEmail,
+      name: "TA Super Test",
+      role: "admin",
+    });
+    const superCookie = `${SESSION_COOKIE_NAME}=${superToken}`;
+
+    // Role has configuration full access (including configuration.delete) and trusted_adverts view/create,
+    // but NOT trusted_adverts.delete
+    const roleRes = await fetch(`${BASE_URL}/api/admin/roles`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: superCookie },
+      body: JSON.stringify({
+        name: roleName,
+        description: "Can upload adverts but cannot delete trusted adverts",
+        isActive: true,
+        permissions: {
+          configuration: ["view", "create", "edit", "delete"],
+          trusted_adverts: ["view", "create"],
+        },
+      }),
+    });
+    assert.equal(roleRes.status, 201);
+    customRoleId = (await roleRes.json()).role.id;
+
+    const userRes = await fetch(`${BASE_URL}/api/admin/users`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: superCookie },
+      body: JSON.stringify({
+        email: userEmail,
+        name: "TA Editor User",
+        password: "UserPass123!",
+        roleId: customRoleId,
+      }),
+    });
+    assert.equal(userRes.status, 201);
+    customUserId = (await userRes.json()).user.id;
+
+    const userToken = await signSessionToken({
+      sub: customUserId,
+      email: userEmail,
+      name: "TA Editor User",
+      role: "admin",
+    });
+    const userCookie = `${SESSION_COOKIE_NAME}=${userToken}`;
+
+    // Can upload trusted advert image (POST)
+    const createImgRes = await fetch(`${BASE_URL}/api/admin/adverts/trusted`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: userCookie },
+      body: JSON.stringify({
+        id: imgId,
+        publicId: `liquido_trusted/${imgId}`,
+        secureUrl: "https://res.cloudinary.com/demo/image/upload/sample.jpg",
+        originalFilename: "test-partner-logo.jpg",
+      }),
+    });
+    assert.equal(createImgRes.status, 201);
+
+    // Cannot delete trusted advert image without trusted_adverts.delete -> 403
+    const deniedDeleteRes = await fetch(
+      `${BASE_URL}/api/admin/adverts/trusted?id=${encodeURIComponent(imgId)}`,
+      { method: "DELETE", headers: { Cookie: userCookie } }
+    );
+    assert.equal(deniedDeleteRes.status, 403);
+
+    // Grant trusted_adverts.delete and verify deletion succeeds with audit log
+    const grantDeleteRes = await fetch(`${BASE_URL}/api/admin/roles/${customRoleId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: superCookie },
+      body: JSON.stringify({
+        permissions: {
+          configuration: ["view", "create", "edit", "delete"],
+          trusted_adverts: ["view", "create", "delete"],
+        },
+      }),
+    });
+    assert.equal(grantDeleteRes.status, 200);
+
+    const allowedDeleteRes = await fetch(
+      `${BASE_URL}/api/admin/adverts/trusted?id=${encodeURIComponent(imgId)}`,
+      { method: "DELETE", headers: { Cookie: userCookie } }
+    );
+    assert.equal(allowedDeleteRes.status, 200);
+
+    const remaining = await query("SELECT id FROM trusted_adverts WHERE id = $1", [imgId]);
+    assert.equal(remaining.rowCount, 0);
+
+    const auditCheck = await query(
+      `SELECT module_key, action, target_type FROM admin_audit_logs
+       WHERE target_id = $1 AND action = 'delete' LIMIT 1`,
+      [imgId]
+    );
+    assert.equal(auditCheck.rowCount, 1);
+    assert.equal(auditCheck.rows[0].module_key, "trusted_adverts");
+    assert.equal(auditCheck.rows[0].target_type, "trusted_advert");
+  } finally {
+    await query("DELETE FROM trusted_adverts WHERE id = $1", [imgId]);
+    await query(
+      "DELETE FROM admin_audit_logs WHERE actor_user_id = ANY($1) OR target_id = ANY($2)",
+      [
+        [superId, customUserId || ""],
+        [superId, customUserId || "", customRoleId || "", imgId],
+      ]
+    );
+    if (customUserId) await query("DELETE FROM admin_users WHERE id = $1", [customUserId]);
+    if (customRoleId) await query("DELETE FROM roles WHERE id = $1", [customRoleId]);
+    await query("DELETE FROM admin_users WHERE id = $1", [superId]);
+  }
+});

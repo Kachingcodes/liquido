@@ -66,7 +66,10 @@ const ADMIN_NAV_ITEMS = [
   {
     href: '/admin/configuration',
     label: 'Configuration',
-    moduleKey: 'configuration',
+    checks: [
+      ['configuration', 'view'],
+      ['trusted_adverts', 'view'],
+    ],
     icon: Settings2,
   },
   {

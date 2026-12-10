@@ -11,10 +11,16 @@ import HeroInfo from "./storeinfo/HeroInfo";
 import AboutHeroInfo from "./storeinfo/AboutHeroInfo";
 import Adverts from "./Adverts";
 import { RequirePagePermission } from "../components/AccessGuard";
+import { useAdminAuth } from "../context/AdminAuthContext";
 
 
 function ConfigurationContent() {
-  const [tab, setTab] = useState("delivery");
+  const { can } = useAdminAuth();
+  const canViewConfiguration = can("configuration", "view");
+  const canViewTrustedAdverts = can("trusted_adverts", "view");
+  const [tab, setTab] = useState(() =>
+    canViewConfiguration ? "delivery" : "adverts"
+  );
 
   const tabs = [
     {
@@ -54,6 +60,16 @@ function ConfigurationContent() {
     },
   ];
 
+  const visibleTabs = canViewConfiguration
+    ? tabs
+    : canViewTrustedAdverts
+    ? tabs.filter((item) => item.id === "adverts")
+    : [];
+
+  const activeTab = visibleTabs.some((item) => item.id === tab)
+    ? tab
+    : visibleTabs[0]?.id || "adverts";
+
   return (
     <div className="min-h-screen bg-gray-50 overflow-x-hidden">
 
@@ -85,7 +101,7 @@ function ConfigurationContent() {
 
             <div className="flex gap-2 overflow-x-auto no-scrollbar py-3">
 
-                {tabs.map((item) => {
+                {visibleTabs.map((item) => {
                 const Icon = item.icon;
 
                 return (
@@ -102,7 +118,7 @@ function ConfigurationContent() {
                         flex-shrink-0
 
                         ${
-                        tab === item.id
+                        activeTab === item.id
                             ? "bg-[#1C4672] text-white shadow-md"
                             : "bg-gray-100 hover:bg-gray-200 text-gray-700"
                         }
@@ -126,19 +142,19 @@ function ConfigurationContent() {
         {/* Content */}
         <div className="max-w-7xl mx-auto px-4 md:px-6 py-4 md:py-8">
 
-            {tab === "delivery" && <DeliveryFees />}
+            {activeTab === "delivery" && <DeliveryFees />}
 
-            {tab === "faqs" && <FAQs />}
+            {activeTab === "faqs" && <FAQs />}
 
-            {tab === "categories" && <Categories />}
+            {activeTab === "categories" && <Categories />}
 
-            {tab === "homeinfo" && <HomeInfo />}
+            {activeTab === "homeinfo" && <HomeInfo />}
 
-            {tab === "heroinfo" && <HeroInfo />}
+            {activeTab === "heroinfo" && <HeroInfo />}
 
-            {tab === "aboutheroinfo" && <AboutHeroInfo />}
+            {activeTab === "aboutheroinfo" && <AboutHeroInfo />}
 
-            {tab === "adverts" && <Adverts/>}
+            {activeTab === "adverts" && <Adverts/>}
 
         </div>
 
@@ -150,7 +166,10 @@ export default function Configuration() {
   return (
     <RequirePagePermission
       moduleKey="configuration"
-      actionKey="view"
+      checks={[
+        ["configuration", "view"],
+        ["trusted_adverts", "view"],
+      ]}
       moduleLabel="Configuration"
     >
       <ConfigurationContent />

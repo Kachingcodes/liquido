@@ -1,13 +1,16 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
-import { requirePermission } from "@/lib/auth";
+import { requireAnyPermission, requirePermission } from "@/lib/auth";
 import { recordAuditLog } from "@/lib/audit";
 import { jsonError } from "@/lib/api-helpers";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const { errorResponse } = await requirePermission("configuration", "view");
+  const { errorResponse } = await requireAnyPermission([
+    ["trusted_adverts", "view"],
+    ["configuration", "view"],
+  ]);
   if (errorResponse) return errorResponse;
 
   try {
@@ -33,10 +36,10 @@ export async function GET() {
 }
 
 export async function POST(request) {
-  const { adminContext, errorResponse } = await requirePermission(
-    "configuration",
-    "create"
-  );
+  const { adminContext, errorResponse } = await requireAnyPermission([
+    ["trusted_adverts", "create"],
+    ["configuration", "create"],
+  ]);
   if (errorResponse) return errorResponse;
 
   try {
@@ -69,7 +72,7 @@ export async function POST(request) {
 
     await recordAuditLog(null, {
       actor: adminContext,
-      moduleKey: "configuration",
+      moduleKey: "trusted_adverts",
       action: "create",
       targetType: "trusted_advert",
       targetId: rows[0].id,
@@ -101,7 +104,7 @@ export async function POST(request) {
 
 export async function DELETE(request) {
   const { adminContext, errorResponse } = await requirePermission(
-    "configuration",
+    "trusted_adverts",
     "delete"
   );
   if (errorResponse) return errorResponse;
@@ -119,7 +122,7 @@ export async function DELETE(request) {
 
     await recordAuditLog(null, {
       actor: adminContext,
-      moduleKey: "configuration",
+      moduleKey: "trusted_adverts",
       action: "delete",
       targetType: "trusted_advert",
       targetId: rows[0].id,
