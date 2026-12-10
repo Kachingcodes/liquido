@@ -212,7 +212,7 @@ useEffect(() => {
 
       {/*MOBILE VIEW HERE*/}
       <div className="flex relative md:hidden mb-7">
-        <div className="relative w-full h-[280px] rounded-2xl overflow-hidden shadow-xl border border-white/10 bg-gradient-to-br from-white/5 to-white/10 backdrop-blur-xl">
+        <div className="relative w-full min-h-[290px] py-6 rounded-2xl overflow-hidden shadow-xl border border-white/10 bg-gradient-to-br from-white/5 to-white/10 backdrop-blur-xl flex items-center">
 
           {/* Background circles */}
           <div className="absolute -left-16 -top-10 w-56 h-56 rounded-full opacity-10"
@@ -223,7 +223,7 @@ useEffect(() => {
 
 
           {/* Content */}
-          <div className="absolute inset-0 flex items-center justify-center px-4">
+          <div className="relative z-10 w-full flex items-center justify-center px-4">
             <AnimatePresence initial={false} mode="wait">
               {items.map((p, i) => {
                 if (i !== index) return null;
@@ -403,7 +403,7 @@ useEffect(() => {
                 </div>
               </div>
 
-              <div className="mt-6 flex gap-4 text-sm text-white/80">
+              <div className="mt-6 flex flex-wrap gap-3 sm:gap-4 text-sm text-white/80">
                 <div className="inline-flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-white/80" />
                   <span className="text-sm md:text-md">{hero.point1}</span>
@@ -422,9 +422,9 @@ useEffect(() => {
 
           <div className="lg:col-span-6">
             <div className="md:flex relative hidden">
-              <div className="relative w-full h-[420px] sm:h-[480px] rounded-3xl overflow-hidden shadow-2xl border border-white/10 bg-gradient-to-br from-white/6 to-white/3 backdrop-blur-2xl">
+              <div className="relative w-full min-h-[420px] sm:min-h-[460px] py-8 rounded-3xl overflow-hidden shadow-2xl border border-white/10 bg-gradient-to-br from-white/6 to-white/3 backdrop-blur-2xl flex items-center">
 
-                <div className="absolute inset-0 flex items-center justify-center px-6">
+                <div className="relative z-10 w-full flex items-center justify-center px-6">
                   <AnimatePresence initial={false} mode="wait">
                     {items.map((p, i) => {
                       if (i !== index) return null;

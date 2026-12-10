@@ -26,7 +26,7 @@ const Intro = () => {
   };
 
   return (
-    <section className="w-full min-h-screen p-2 md:p-8 flex justify-center items-center bg-[#4C86C4] text-white relative overflow-hidden">
+    <section className="w-full min-h-dvh px-3 pt-20 pb-36 md:p-8 md:pt-24 flex justify-center items-center bg-[#4C86C4] text-white relative overflow-hidden">
       
       {/* Backgrounds */}
       <div
@@ -39,9 +39,9 @@ const Intro = () => {
       />
 
       {/* Centered Content (Logo + Buttons) */}
-      <div className="relative flex flex-col items-center justify-center gap-4 z-20 bg-[white]/8 shadow-md shadow-[#000000]/30 p-6 md:p-8 rounded-2xl">
+      <div className="relative flex flex-col items-center justify-center gap-4 z-20 bg-white/10 backdrop-blur-md shadow-md shadow-[#000000]/30 p-5 sm:p-6 md:p-8 rounded-2xl max-w-full">
         
-        <div className="relative w-50 h-20 md:w-70 md:h-30 md:ml-9 ml-2">
+        <div className="relative w-44 h-16 sm:w-52 sm:h-20 md:w-64 md:h-24 mx-auto">
           <Image src={assets.logo} alt="logo" fill className="object-contain" />
         </div>
 

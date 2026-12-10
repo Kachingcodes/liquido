@@ -6,6 +6,7 @@ import { Menu, X, Phone, HomeIcon, ShoppingCartIcon } from 'lucide-react';
 import Image from 'next/image';
 import { assets } from "@/public/assets";
 import { motion, AnimatePresence } from 'framer-motion';
+import ThemeToggle from '../components/ThemeToggle';
 
 const ShopNav = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -41,18 +42,18 @@ const ShopNav = () => {
 
   return (
     <header className="w-full fixed top-0 left-0 bg-[#3A699A] shadow z-50">
-      <div className="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 md:py-4 flex justify-between items-center gap-3">
         {/* Logo */}
-        <Link href="/">
+        <Link href="/" className="shrink-0">
           <Image
             src={assets.logo}
             alt="logo"
-            className="w-[60%] h-auto"
+            className="w-28 sm:w-32 md:w-36 h-auto"
           />
         </Link>
 
         {/* Desktop Nav */}
-        <ul className="hidden md:flex items-center gap-16">
+        <ul className="hidden md:flex items-center gap-6 lg:gap-12">
             <li>
                 <Link 
                 href="/"
@@ -60,9 +61,9 @@ const ShopNav = () => {
                   handleDrop(e);
                   setIsOpen(false);
                 }}
-                className="bg-[#1C4672] px-4 py-3 flex items-center gap-2 text-white text-md rounded-lg w-fit hover:bg-[#8FC0F4]/40 transition"
+                className="bg-[#1C4672] px-4 py-2.5 flex items-center gap-2 text-white text-sm md:text-base rounded-lg w-fit whitespace-nowrap hover:bg-[#8FC0F4]/40 transition"
                 >
-                Home <HomeIcon className="text-md" />
+                Home <HomeIcon size={18} />
                 </Link>  
             </li>
 
@@ -73,20 +74,28 @@ const ShopNav = () => {
                   handleDrop(e);
                   setIsOpen(false);
                 }}
-                className="bg-[#1C4672] px-4 py-3 flex items-center gap-2 text-white text-md rounded-lg w-fit hover:bg-[#8FC0F4]/40 transition"
+                className="bg-[#1C4672] px-4 py-2.5 flex items-center gap-2 text-white text-sm md:text-base rounded-lg w-fit whitespace-nowrap hover:bg-[#8FC0F4]/40 transition"
                 >
-                Contact <Phone className="text-md" />
+                Contact <Phone size={18} />
                 </Link>  
+            </li>
+            <li>
+              <ThemeToggle variant="glass" />
             </li>
         </ul>
 
-        {/* Mobile Toggle */}
-        <button
-          onClick={() => setIsOpen(!isOpen)}
-          className="md:hidden text-white"
-        >
-          {isOpen ? <X size={28} /> : <Menu size={28} />}
-        </button>
+        {/* Mobile Controls */}
+        <div className="flex items-center gap-2 md:hidden">
+          <ThemeToggle variant="glass" className="px-2 py-1.5" />
+          <button
+            type="button"
+            aria-label={isOpen ? "Close menu" : "Open menu"}
+            onClick={() => setIsOpen(!isOpen)}
+            className="text-white p-1"
+          >
+            {isOpen ? <X size={26} /> : <Menu size={26} />}
+          </button>
+        </div>
       </div>
 
       {/* Mobile Menu */}
@@ -97,7 +106,7 @@ const ShopNav = () => {
             animate={{ y: 0 }}
             exit={{ y: '-100%' }}
             transition={{ duration: 0.4, ease: "easeInOut" }}
-            className="absolute top-full left-0 w-full max-w-sm md:hidden bg-[#3A699A] shadow-md z-50 flex flex-col"
+            className="absolute top-full left-0 w-full max-h-[calc(100dvh-4.25rem)] overflow-y-auto md:hidden bg-[#3A699A] shadow-md z-50 flex flex-col"
           >
             <div className="flex-1 flex flex-col justify-between px-6 py-4 space-y-4">
               <Link 

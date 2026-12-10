@@ -10,6 +10,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 
 import { useStore } from "@/app/context/StoreContext";
+import ThemeToggle from "../../components/ThemeToggle";
 
 const TopSide = () => {
     const router = useRouter();
@@ -318,9 +319,10 @@ const TopSide = () => {
 
                 <div className="w-[280px] lg:w-[320px] flex flex-col items-stretch gap-4">
 
-                    {/* Back Button */}
+                    {/* Back Button + Theme */}
 
-                    <div className="flex justify-end">
+                    <div className="flex justify-end items-center gap-2">
+                        <ThemeToggle variant="surface" />
                         <button
                             onClick={handleBackIntro}
                             className="
@@ -383,23 +385,33 @@ const TopSide = () => {
 
             <div className="w-full flex flex-col md:hidden items-center justify-center gap-4 overflow-y-hidden">
 
-                <div className="w-full items-center justify-evenly gap-2 flex">
+                <div className="w-full items-center justify-between gap-2 flex">
 
                     {/* Menu */}
 
                     <button
+                        type="button"
+                        aria-label="Open store navigation"
                         onClick={() =>
                             setLeftSideOpen(
                                 (prev) => !prev
                             )
                         }
-                        className="z-50 p-2 mt-2 rounded-full text-black"
+                        className="z-30 p-2 rounded-full text-black dark:text-slate-100 shrink-0"
                     >
                         <Menu
                             size={24}
                             className="cursor-pointer"
                         />
                     </button>
+
+                    {/* Mobile Side Backdrop */}
+                    {leftSideOpen && (
+                      <div
+                        className="fixed inset-0 bg-black/45 z-40 md:hidden"
+                        onClick={() => setLeftSideOpen(false)}
+                      />
+                    )}
 
                     {/* Mobile Side Menu */}
 
@@ -408,7 +420,7 @@ const TopSide = () => {
                             fixed
                             top-0
                             left-0
-                            h-screen
+                            h-dvh
                             bg-[#1C4672]
                             z-50
                             overflow-y-auto
@@ -417,13 +429,13 @@ const TopSide = () => {
                             transition-transform
                             duration-300
                             ease-in-out
+                            md:hidden
+                            w-[min(82vw,16.5rem)]
                             ${
                                 leftSideOpen
-                                    ? "translate-x-0 w-[60%]"
-                                    : "-translate-x-full"
+                                    ? "translate-x-0 pointer-events-auto"
+                                    : "-translate-x-full pointer-events-none"
                             }
-                            md:translate-x-0
-                            md:w-[16%]
                         `}
                     >
 
@@ -532,11 +544,12 @@ const TopSide = () => {
 
                     </div>
 
-                    {/* Back */}
+                    {/* Theme + Back */}
+                    <ThemeToggle variant="surface" className="px-2.5 py-2 shrink-0" />
 
                     <button
                         onClick={handleBackIntro}
-                        className="rounded-lg border px-2 py-2"
+                        className="rounded-lg border px-2 py-2 shrink-0"
                     >
                         <ArrowLeftIcon size={18} />
                     </button>
@@ -548,7 +561,7 @@ const TopSide = () => {
                 CATEGORY BUTTONS
             ================================================= */}
 
-            <div className="grid grid-cols-3 md:grid-cols-6 gap-3 w-full">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5 sm:gap-3 w-full">
 
                 {categories.map((cat) => {
 
@@ -572,38 +585,19 @@ const TopSide = () => {
 
                                 ${
                                     activeCategory === cat.id
-                                        ? "bg-[#8FC0F4] text-white"
-                                        : "text-[#1C4672] hover:bg-[#8FC0F4] hover:text-white border border-[#807d7d83]"
+                                        ? "bg-[#8FC0F4] text-[#1C4672] dark:bg-[#1C4672] dark:text-white border border-transparent"
+                                        : "text-[#1C4672] dark:text-slate-200 hover:bg-[#8FC0F4] hover:text-white border border-[#807d7d83] dark:border-[#263B59]"
                                 }
                             `}
                         >
 
-                            <div
-                                className={`
-                                    mb-2
-                                    ${
-                                        activeCategory === cat.id
-                                            ? "text-[#1C4672]"
-                                            : "text-[#1C4672]"
-                                    }
-                                `}
-                            >
+                            <div className="mb-2 text-inherit">
                                 {Icon && (
                                     <Icon size={24} />
                                 )}
                             </div>
 
-                            <span
-                                className={`
-                                    text-xs
-                                    text-center
-                                    ${
-                                        activeCategory === cat.id
-                                            ? "text-[#1C4672]"
-                                            : ""
-                                    }
-                                `}
-                            >
+                            <span className="text-xs text-center text-inherit">
                                 {cat.name}
                             </span>
 
@@ -617,7 +611,7 @@ const TopSide = () => {
                 OPTIONS
             ================================================= */}
 
-            <div className="w-full relative md:h-10 h-14">
+            <div className="w-full relative min-h-[3rem]">
 
                 <motion.div
                     initial={{
@@ -631,7 +625,7 @@ const TopSide = () => {
                     transition={{
                         duration: 0.18,
                     }}
-                    className="absolute inset-0 flex flex-col pointer-events-auto"
+                    className="w-full flex flex-col pointer-events-auto"
                 >
 
                     {/* Options */}

@@ -10,6 +10,7 @@ import { useStore } from '@/app/context/StoreContext';
 import { useRouter } from 'next/navigation';
 import BulkBookingModal from "../../components/BulkBookingModal";
 import Reviews from './Reviews';
+import ThemeToggle from '../../components/ThemeToggle';
 
 
 const quick = Quicksand({
@@ -38,7 +39,7 @@ const LeftSide = () => {
 
 
   return (    
-    <div className='flex flex-col items-start px-4 justify-start py-2 space-y-6 bg-[#1C4672] overflow-y-auto'>
+    <div className='w-full h-full min-h-0 flex flex-col items-start px-4 justify-start py-3 space-y-5 bg-[#1C4672] overflow-y-auto'>
         {/* Logo + Title */}
             <Link href= "/" className='cursor-pointer'>
                 <div className="relative w-30 h-auto mt-2">
@@ -144,6 +145,10 @@ const LeftSide = () => {
                 <Link href="/contact#FAQ">
                     <div className="text-sm flex items-center gap-2 mb-3 hover:text-[#c4e0f9]"><HelpCircle size={16}/> FAQ</div>
                 </Link>
+            </div>
+
+            <div className="w-full pt-2">
+              <ThemeToggle variant="sidebar" showLabel className="w-full justify-center py-2.5" />
             </div>
         </div>
 

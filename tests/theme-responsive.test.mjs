@@ -1,0 +1,55 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+
+function readRepoFile(relPath) {
+  return fs.readFileSync(path.resolve(process.cwd(), relPath), "utf8");
+}
+
+test("globals.css configures full responsive breakpoints, wavy view-transition keyframes, reduced-motion, and dark palette", () => {
+  const css = readRepoFile("app/globals.css");
+
+  for (const bp of [
+    "--breakpoint-sm: 480px",
+    "--breakpoint-md: 768px",
+    "--breakpoint-lg: 976px",
+    "--breakpoint-xl: 1280px",
+    "--breakpoint-2xl: 1536px",
+  ]) {
+    assert.ok(css.includes(bp), `Missing responsive breakpoint: ${bp}`);
+  }
+
+  assert.ok(css.includes("::view-transition-new(root)"));
+  assert.ok(css.includes("@keyframes liquido-wave-reveal"));
+  assert.ok(css.includes("1050ms"));
+  assert.ok(css.includes("prefers-reduced-motion: reduce"));
+  assert.ok(css.includes("html.dark body"));
+});
+
+test("ThemeContext preserves localStorage 'theme', prevents mount clobbering, and supports reduced motion + wavy transition", () => {
+  const ctx = readRepoFile("app/context/ThemeContext.jsx");
+  const rootLayout = readRepoFile("app/layout.js");
+
+  assert.ok(ctx.includes('const THEME_STORAGE_KEY = "theme"'));
+  assert.ok(ctx.includes("document.startViewTransition"));
+  assert.ok(ctx.includes("prefers-reduced-motion: reduce"));
+  assert.ok(rootLayout.includes('localStorage.getItem("theme")'));
+
+  // Verify initial mount effect only syncs DOM class and never calls localStorage.setItem("theme", ...)
+  const useEffectMatch = ctx.match(/useEffect\(\(\) => \{\s*syncDomClassFromTheme\(theme\);\s*\}, \[theme\]\);/);
+  assert.ok(useEffectMatch, "Mount effect should only sync DOM class without writing localStorage");
+});
+
+test("Layout & responsive guards prevent sidebar overlap, drawer hit interception, and low active contrast", () => {
+  const storeLayout = readRepoFile("app/liquidostores/layout.jsx");
+  const topSide = readRepoFile("app/liquidostores/components/TopSide.jsx");
+  const adminLayout = readRepoFile("app/admin/layout.jsx");
+
+  assert.ok(storeLayout.includes("md:ml-64"));
+  assert.ok(!storeLayout.includes("md:ml-48"));
+  assert.ok(topSide.includes("pointer-events-none"));
+  assert.ok(topSide.includes("dark:bg-[#1C4672] dark:text-white"));
+  assert.ok(adminLayout.includes("min-w-0 md:ml-64"));
+  assert.ok(adminLayout.includes("min-h-dvh"));
+});

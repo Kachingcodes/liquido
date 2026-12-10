@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { Banknote, Landmark, CreditCard, Check } from "lucide-react";
 import StepCard from "./StepCard";
 import { normalizeMinOrderQty, validateCartMinimums } from "@/lib/pricing";
+import ThemeToggle from "../components/ThemeToggle";
 
 const quick = Quicksand({
    subsets: ["latin"],
@@ -328,16 +329,16 @@ export default function CheckoutPage() {
 
 
 return (
-  <div className="min-h-screen bg-slate-50">
+  <div className="min-h-dvh bg-slate-50">
 
     {/* ================= HEADER ================= */}
     <div className="sticky top-0 z-30 bg-white border-b shadow-sm">
 
-      <div className="max-w-7xl mx-auto px-2 py-3 md:px-6 md:py-5 flex items-center justify-between">
+      <div className="max-w-7xl mx-auto px-3 py-3 md:px-6 md:py-5 flex items-center justify-between gap-3">
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
 
-          <div className="bg-[#1C4672] rounded-xl p-2">
+          <div className="bg-[#1C4672] rounded-xl p-2 shrink-0">
             <Image
               src={assets.logo}
               alt="logo"
@@ -345,30 +346,27 @@ return (
             />
           </div>
 
-          <div>
+          <div className="min-w-0">
             <h1
               className={`${quick.className} text-xl md:text-3xl text-[#1C4672]`}
             >
               Checkout
             </h1>
 
-            <p className="text-sm text-gray-500">
+            <p className="text-xs sm:text-sm text-gray-500 truncate">
               Complete your order in four easy steps
             </p>
           </div>
 
         </div>
 
-        <div className="hidden lg:block text-right">
-
-          {/* <p className="text-sm text-gray-500">
-            Secure Checkout
-          </p> */}
-
-          <h3 className="font-semibold text-[#1C4672]">
-            Liquido Stores
-          </h3>
-
+        <div className="flex items-center gap-3 shrink-0">
+          <ThemeToggle variant="surface" />
+          <div className="hidden lg:block text-right">
+            <h3 className="font-semibold text-[#1C4672]">
+              Liquido Stores
+            </h3>
+          </div>
         </div>
 
       </div>

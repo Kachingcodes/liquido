@@ -65,7 +65,7 @@ export default function Cart() {
             animate="visible"
             exit="exit"
             transition={{ type: "spring", stiffness: 200, damping: 30 }}
-            className="fixed top-0 right-0 h-full md:w-[400px] w-80 bg-white shadow-xl z-50 flex flex-col"
+            className="fixed top-0 right-0 h-dvh w-[min(100vw,24rem)] md:w-[400px] bg-white shadow-xl z-50 flex flex-col"
           >
             {/* Header */}
             <div className="flex justify-between items-center p-4 border-b">

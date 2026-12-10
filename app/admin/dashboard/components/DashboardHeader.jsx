@@ -6,6 +6,7 @@ import { Quicksand } from "next/font/google";
 import NotificationBell from "../../components/NotificationBell";
 import { getDashboardAlerts } from "@/lib/notifications";
 import { useAdminAuth } from "../../context/AdminAuthContext";
+import ThemeToggle from "@/app/components/ThemeToggle";
 
 const quick = Quicksand({
   subsets: ["latin"],
@@ -63,8 +64,12 @@ export default function DashboardHeader({
         </div>
 
         {/* Right */}
-        <div className="flex items-center gap-2">
-          
+        <div className="flex flex-wrap items-center gap-2">
+          <ThemeToggle
+            variant="surface"
+            className="h-11 px-3.5 shadow-sm"
+          />
+
           {/* Notifications */}
           <NotificationBell
             alerts={alerts}

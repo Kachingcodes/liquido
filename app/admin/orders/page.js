@@ -1098,7 +1098,7 @@ function AdminOrdersContent() {
                 damping: 28,
                 stiffness: 260,
               }}
-              className="fixed right-0 top-0 h-screen w-full md:w-[470px] bg-white shadow-2xl z-50 flex flex-col"
+              className="fixed right-0 top-0 h-dvh w-full md:w-[470px] bg-white shadow-2xl z-50 flex flex-col"
             >
 
               {/* DRAWER HEADER */}

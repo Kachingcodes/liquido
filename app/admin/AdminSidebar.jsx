@@ -19,6 +19,7 @@ import {
 import { LuLayoutDashboard } from 'react-icons/lu';
 import { Quicksand } from 'next/font/google';
 import { useAdminAuth } from './context/AdminAuthContext';
+import ThemeToggle from '../components/ThemeToggle';
 
 const quick = Quicksand({
   subsets: ['latin'],
@@ -114,18 +115,18 @@ const AdminSidebar = ({ onSelect }) => {
       : 'Unassigned';
 
   return (
-    <aside className="h-screen w-full bg-[#1C4672] flex flex-col">
+    <aside className="h-dvh w-full bg-[#1C4672] flex flex-col">
       <div className="flex flex-col flex-1 min-h-0">
-        <div className="relative w-32 h-auto py-6 mx-auto">
+        <div className="relative w-28 h-auto py-3 mx-auto shrink-0">
           <Image src={assets.logo} alt="logo" className="object-contain" priority />
         </div>
 
-        <div className="px-6 py-4 border-b border-blue-400">
-          <div className={`${quick.className} text-white text-xl font-semibold`}>
+        <div className="px-5 py-3 border-b border-blue-400 shrink-0">
+          <div className={`${quick.className} text-white text-lg font-semibold`}>
             {isSuperAdmin ? 'Super Admin' : 'Liquido Admin'}
           </div>
           {!loading && user && (
-            <div className="mt-1.5 flex items-center gap-1.5">
+            <div className="mt-1 flex items-center gap-1.5">
               <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-white/15 text-blue-100 border border-white/20 truncate max-w-full">
                 {roleBadgeLabel}
               </span>
@@ -133,7 +134,7 @@ const AdminSidebar = ({ onSelect }) => {
           )}
         </div>
 
-        <nav className="flex-1 min-h-0 overflow-y-auto px-3 py-4 space-y-2 text-white">
+        <nav className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-3 py-3 space-y-1 text-white">
           {loading ? (
             <div className="space-y-2 px-2 py-1">
               <div className="h-8 rounded-lg bg-white/10 animate-pulse" />
@@ -184,13 +185,21 @@ const AdminSidebar = ({ onSelect }) => {
         </nav>
       </div>
 
-      <button
-        onClick={handleLogout}
-        className="mx-4 mb-6 flex items-center justify-center gap-2 bg-white text-[#1C4672] px-4 py-3 rounded-xl hover:bg-blue-50 transition"
-      >
-        <LogOut size={16} />
-        Logout
-      </button>
+      <div className="mx-4 mb-5 space-y-2.5 pt-2 shrink-0">
+        <ThemeToggle
+          variant="sidebar"
+          showLabel
+          className="w-full justify-center py-2.5 rounded-xl"
+        />
+
+        <button
+          onClick={handleLogout}
+          className="w-full flex items-center justify-center gap-2 bg-white text-[#1C4672] px-4 py-3 rounded-xl hover:bg-blue-50 transition font-medium"
+        >
+          <LogOut size={16} />
+          Logout
+        </button>
+      </div>
     </aside>
   );
 };

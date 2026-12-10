@@ -7,6 +7,7 @@ import Image from 'next/image';
 import { assets } from "@/public/assets";
 import { motion, AnimatePresence } from 'framer-motion';
 import { GiShoppingCart } from "react-icons/gi";
+import ThemeToggle from './ThemeToggle';
 
 
 const Navbar = () => {
@@ -42,18 +43,18 @@ const Navbar = () => {
   return (
     <header className="w-full fixed top-0 left-0 bg-[#4d7aab] shadow z-50"
     >
-      <div className="max-w-7xl mx-auto px-8 py-3 md:py-4 flex justify-between items-center">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 md:py-4 flex justify-between items-center gap-3">
         {/* Logo */}
-        <Link href="/">
+        <Link href="/" className="shrink-0">
           <Image
             src={assets.logo}
             alt="logo"
-            className="w-[60%] h-auto"
+            className="w-28 sm:w-32 md:w-36 h-auto"
           />
         </Link>
 
         {/* Desktop Nav */}
-        <ul className="hidden md:flex space-x-6 items-center">
+        <ul className="hidden md:flex space-x-4 lg:space-x-6 items-center">
           {liquidSections.map((section) => (
             <li key={section}>
               <ScrollLink
@@ -62,7 +63,7 @@ const Navbar = () => {
                 smooth={true}
                 offset={-100}
                 duration={500}
-                className="text-white hover:text-[#1C4672] text-sm transition list-none cursor-pointer"
+                className="text-white hover:text-[#1C4672] text-sm transition list-none cursor-pointer whitespace-nowrap"
               >
                 {section}
               </ScrollLink>
@@ -75,7 +76,7 @@ const Navbar = () => {
                   handleDrop();
                   setIsOpen(false);
                 }}
-              className="bg-[white] px-2 py-3 flex items-center gap-2 shadow-md shadow-[#000000]/50 text-[#1C4672] text-sm rounded-lg w-fit hover:bg-[#8FC0F4]/40 hover:text-white transition"
+              className="bg-white px-3 py-2.5 flex items-center gap-2 shadow-md shadow-[#000000]/30 text-[#1C4672] text-sm rounded-lg w-fit whitespace-nowrap hover:bg-[#8FC0F4]/40 hover:text-white transition"
             >
               Shop Now <GiShoppingCart size={18}/>
             </Link>               
@@ -87,20 +88,28 @@ const Navbar = () => {
                   handleDrop();
                   setIsOpen(false);
                 }}
-              className="bg-[white] px-2 py-3 flex items-center gap-2 shadow-md shadow-[#000000]/50 text-[#1C4672] text-sm rounded-lg w-fit hover:bg-[#8FC0F4]/40 hover:text-white transition"
+              className="bg-white px-3 py-2.5 flex items-center gap-2 shadow-md shadow-[#000000]/30 text-[#1C4672] text-sm rounded-lg w-fit whitespace-nowrap hover:bg-[#8FC0F4]/40 hover:text-white transition"
             >
               Contact <Phone size={18} />
             </Link>               
           </li>
+          <li>
+            <ThemeToggle variant="glass" />
+          </li>
         </ul>
 
-        {/* Mobile Toggle */}
-        <button
-          onClick={() => setIsOpen(!isOpen)}
-          className="md:hidden text-white"
-        >
-          {isOpen ? <X size={28} /> : <Menu size={28} />}
-        </button>
+        {/* Mobile Controls */}
+        <div className="flex items-center gap-2 md:hidden">
+          <ThemeToggle variant="glass" className="px-2 py-1.5" />
+          <button
+            type="button"
+            aria-label={isOpen ? "Close menu" : "Open menu"}
+            onClick={() => setIsOpen(!isOpen)}
+            className="text-white p-1"
+          >
+            {isOpen ? <X size={26} /> : <Menu size={26} />}
+          </button>
+        </div>
       </div>
 
       {/* Mobile Menu */}
@@ -111,7 +120,7 @@ const Navbar = () => {
             animate={{ y: 0 }}
             exit={{ y: '-100%' }}
             transition={{ duration: 0.4, ease: "easeInOut" }}
-            className="absolute top-full left-0 w-full md:hidden bg-[#4C86C4] shadow-md z-50 flex flex-col"
+            className="absolute top-full left-0 w-full max-h-[calc(100dvh-4.25rem)] overflow-y-auto md:hidden bg-[#4C86C4] shadow-md z-50 flex flex-col"
           >
             <hr className='text-white'/>
 

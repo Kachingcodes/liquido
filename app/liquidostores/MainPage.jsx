@@ -101,7 +101,7 @@ if (!shopReady || loadingProducts) {
 }
 
   return (
-    <div className="md:p-6 p-2 grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-5 gap-4 relative">
+    <div className="p-3 sm:p-4 md:p-6 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4 relative">
 
       <Toaster
         position="top-right"
@@ -157,7 +157,7 @@ if (!shopReady || loadingProducts) {
 
           <div
             key={`${product.id}-${index}`}
-            className="bg-white rounded-lg overflow-hidden shadow-sm w-full max-w-[250px]"
+            className="bg-white rounded-lg overflow-hidden shadow-sm w-full max-w-[300px] sm:max-w-none mx-auto"
           >
 
             <div className="w-full h-[220px] flex items-center justify-center">
@@ -233,7 +233,7 @@ if (!shopReady || loadingProducts) {
       {selectedProduct && (
 
         <div
-          className="fixed inset-0 bg-black/70 flex items-center justify-center z-50"
+          className="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50"
           onClick={() => setSelectedProduct(null)}
         >
 
@@ -241,7 +241,7 @@ if (!shopReady || loadingProducts) {
             onClick={(e) =>
               e.stopPropagation()
             }
-            className="bg-white rounded-2xl p-6 w-[90%] max-w-md relative"
+            className="bg-white rounded-2xl p-5 sm:p-6 w-full max-w-md max-h-[90dvh] overflow-y-auto relative"
           >
 
             <button
