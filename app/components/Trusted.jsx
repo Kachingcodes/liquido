@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
 import { Quicksand } from "next/font/google";
 
 const quick = Quicksand({
@@ -35,6 +34,11 @@ export default function Trusted() {
     return null;
   }
 
+  // Ensure each half of the marquee track is wide enough to avoid gaps on wide screens
+  const baseTrack =
+    images.length > 0 && images.length < 6 ? [...images, ...images] : images;
+  const marqueeItems = [...baseTrack, ...baseTrack];
+
   return (
     <section
       aria-label="Trusted partners"
@@ -61,37 +65,45 @@ export default function Trusted() {
           </h2>
           <div className="w-14 h-1 rounded-full bg-[#8FC0F4] mx-auto mt-4" />
         </div>
+      </div>
 
+      <div className="relative z-10 mt-10 md:mt-12 w-full overflow-hidden">
         {loading ? (
-          <div className="mt-10 md:mt-12 flex flex-wrap justify-center gap-4 sm:gap-6">
+          <div className="max-w-7xl mx-auto px-4 flex justify-center gap-5 overflow-hidden">
             {[1, 2, 3, 4, 5].map((item) => (
               <div
                 key={item}
-                className="w-[calc(50%-0.5rem)] sm:w-[200px] lg:w-[215px] h-24 sm:h-28 rounded-2xl bg-white/10 animate-pulse"
+                className="w-[180px] sm:w-[210px] h-24 sm:h-28 shrink-0 rounded-2xl bg-white/10 animate-pulse"
               />
             ))}
           </div>
         ) : (
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: 0.5 }}
-            className="mt-10 md:mt-12 flex flex-wrap items-center justify-center gap-4 sm:gap-6"
-          >
-            {images.map((image, i) => (
-              <div
-                key={`${image.id}-${i}`}
-                className="group w-[calc(50%-0.5rem)] sm:w-[200px] lg:w-[215px] h-24 sm:h-28 rounded-2xl bg-white dark:bg-white border border-white/80 dark:border-slate-200/80 shadow-md px-5 py-4 flex items-center justify-center transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:border-[#8FC0F4]"
-              >
-                <img
-                  src={image.secureUrl}
-                  alt={image.originalFilename || `Partner company ${i + 1}`}
-                  className="max-h-14 sm:max-h-16 w-auto max-w-full object-contain transition-transform duration-300 group-hover:scale-105"
-                />
-              </div>
-            ))}
-          </motion.div>
+          <div className="relative">
+            {/* Soft edge fade overlays */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-0 w-10 sm:w-24 z-10 bg-gradient-to-r from-[#1C4672] dark:from-[#132238] to-transparent"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-0 w-10 sm:w-24 z-10 bg-gradient-to-l from-[#1C4672] dark:from-[#132238] to-transparent"
+            />
+
+            <div className="trusted-marquee-track flex items-center gap-5 sm:gap-6 w-max px-2.5 sm:px-3">
+              {marqueeItems.map((image, i) => (
+                <div
+                  key={`${image.id}-${i}`}
+                  className="group w-[180px] sm:w-[210px] h-24 sm:h-28 shrink-0 rounded-2xl bg-white dark:bg-white border border-white/80 dark:border-slate-200/80 shadow-md px-5 py-4 flex items-center justify-center transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:border-[#8FC0F4]"
+                >
+                  <img
+                    src={image.secureUrl}
+                    alt={image.originalFilename || `Partner company ${i + 1}`}
+                    className="max-h-14 sm:max-h-16 w-auto max-w-full object-contain transition-transform duration-300 group-hover:scale-105"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
         )}
       </div>
     </section>

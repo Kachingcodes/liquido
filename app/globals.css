@@ -165,13 +165,13 @@ html.dark .divide-gray-200 > :not(:last-child) {
   border-color: #1e304a;
 }
 
-html.dark .text-gray-900,
-html.dark .text-slate-900,
-html.dark .text-black,
-html.dark .text-\[\#0a1d37\],
-html.dark .text-\[\#0A1D37\],
-html.dark .text-\[\#04182e\],
-html.dark .text-\[\#0F172A\],
+html.dark .text-gray-900:not([class*="dark:text-"]),
+html.dark .text-slate-900:not([class*="dark:text-"]),
+html.dark .text-black:not([class*="dark:text-"]),
+html.dark .text-\[\#0a1d37\]:not([class*="dark:text-"]),
+html.dark .text-\[\#0A1D37\]:not([class*="dark:text-"]),
+html.dark .text-\[\#04182e\]:not([class*="dark:text-"]),
+html.dark .text-\[\#0F172A\]:not([class*="dark:text-"]),
 html.dark .before\:text-\[\#04182e\]::before {
   color: #ffffff;
 }
@@ -272,4 +272,28 @@ html.dark .hover\:bg-gray-50\/70:hover {
 /* Preserve toggle switch circular thumbs as white in dark mode */
 html.dark button.rounded-full > span.rounded-full.bg-white {
   background-color: #ffffff;
+}
+
+@keyframes trusted-marquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.trusted-marquee-track {
+  animation: trusted-marquee 26s linear infinite;
+  will-change: transform;
+}
+
+.trusted-marquee-track:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trusted-marquee-track {
+    animation: none;
+  }
 }

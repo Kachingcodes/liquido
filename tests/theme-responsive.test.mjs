@@ -93,11 +93,12 @@ test("Redesigned Bulk, Trusted, and Testimonials sections keep B2B structure, br
   assert.ok(bulk.includes("BulkBookingModal"));
   assert.ok(bulk.includes("bg-[#F4F8FC]"));
 
-  // Trusted By brand showcase
+  // Trusted By horizontal scrolling brand showcase
   assert.ok(trusted.includes("Trusted by Businesses Across Nigeria"));
   assert.ok(trusted.includes("/api/adverts/trusted"));
   assert.ok(trusted.includes("object-contain"));
   assert.ok(trusted.includes("bg-[#1C4672]"));
+  assert.ok(trusted.includes("trusted-marquee-track"));
 
   // Testimonials 3-card grid + carousel + fields
   assert.ok(testimonials.includes("What Our Customers Are Saying"));
@@ -105,4 +106,16 @@ test("Redesigned Bulk, Trusted, and Testimonials sections keep B2B structure, br
   assert.ok(testimonials.includes("test.company"));
   assert.ok(testimonials.includes("Previous testimonials"));
   assert.ok(testimonials.includes("Next testimonials"));
+});
+
+test("Features keep icons dark-colored and Store empty state shows centered No Products Found design", () => {
+  const features = readRepoFile("app/components/Features.jsx");
+  const mainPage = readRepoFile("app/liquidostores/MainPage.jsx");
+  const css = readRepoFile("app/globals.css");
+
+  assert.ok(features.includes('color="#0A1D37"'));
+  assert.ok(features.includes("dark:text-[#0A1D37]"));
+  assert.ok(mainPage.includes("col-span-full"));
+  assert.ok(mainPage.includes("No Products Found"));
+  assert.ok(css.includes("@keyframes trusted-marquee"));
 });

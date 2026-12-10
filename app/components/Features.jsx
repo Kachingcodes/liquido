@@ -20,7 +20,10 @@ const Hero = () => {
               strokeWidth="2"
             />
           </svg>
-          <Truck className="absolute w-6 h-6 md:w-8 md:h-8" />
+          <Truck
+            color="#0A1D37"
+            className="absolute w-6 h-6 md:w-8 md:h-8 text-[#0A1D37] dark:text-[#0A1D37]"
+          />
         </div>
         <h3 className="font-semibold mt-2 text-md md:text-lg">Reliable Delivery</h3>
         <p className="text-sm md:text-md">Timely water supply for homes, businesses, estates and more</p>
@@ -37,7 +40,10 @@ const Hero = () => {
               strokeWidth="2"
             />
           </svg>
-          <Package className="absolute w-6 h-6 md:w-8 md:h-8" />
+          <Package
+            color="#0A1D37"
+            className="absolute w-6 h-6 md:w-8 md:h-8 text-[#0A1D37] dark:text-[#0A1D37]"
+          />
         </div>
         <h3 className="font-semibold mt-2 text-md md:text-lg">Bulk & Custom Orders</h3>
         <p className="text-sm md:text-md">Flexible plans tailored to your specific needs</p>
@@ -54,7 +60,10 @@ const Hero = () => {
               strokeWidth="2"
             />
           </svg>
-          <Droplet className="absolute w-6 h-6 md:w-8 md:h-8" />
+          <Droplet
+            color="#0A1D37"
+            className="absolute w-6 h-6 md:w-8 md:h-8 text-[#0A1D37] dark:text-[#0A1D37]"
+          />
         </div>
         <h3 className="font-semibold mt-2 text-md md:text-lg">Quality You Can Trust</h3>
         <p className="text-sm md:text-md">Clean, certified water with strict safety standards.</p>
@@ -71,7 +80,10 @@ const Hero = () => {
               strokeWidth="2"
             />
           </svg>
-          <Smartphone className="absolute w-6 h-6 md:w-8 md:h-8" />
+          <Smartphone
+            color="#0A1D37"
+            className="absolute w-6 h-6 md:w-8 md:h-8 text-[#0A1D37] dark:text-[#0A1D37]"
+          />
         </div>
         <h3 className="font-semibold mt-2 text-md md:text-lg">Simple Ordering</h3>
         <p className="text-sm md:text-md">Order and manage deliveries easily online or by phone</p>

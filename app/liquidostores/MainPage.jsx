@@ -2,8 +2,6 @@
 
 import React from "react";
 import toast, { Toaster } from "react-hot-toast";
-import { FaSadTear } from "react-icons/fa";
-import { GiMeltingIceCube } from "react-icons/gi";
 import { useStore } from "../context/StoreContext";
 import { flyToCartAnimation } from "../utils/flyToCart";
 import ProductImage from "./components/ProductImage";
@@ -109,37 +107,67 @@ if (!shopReady || loadingProducts) {
       />
 
       {!productsToDisplay.length && (
+        <div className="col-span-full flex flex-col items-center justify-center text-center py-14 sm:py-20 px-4">
+          <svg
+            viewBox="0 0 140 130"
+            className="w-32 h-32 sm:w-40 sm:h-40 text-slate-400 dark:text-slate-400"
+            fill="none"
+            aria-hidden="true"
+          >
+            {/* Question mark */}
+            <path
+              d="M37 33C37 29.2 40.2 26.5 44 26.5C47.8 26.5 50.5 29.1 50.5 32.5C50.5 35.3 48.8 37.2 46.1 38.7C44.3 39.7 43.8 41.1 43.8 43.5"
+              stroke="currentColor"
+              strokeWidth="3.2"
+              strokeLinecap="round"
+            />
+            <circle cx="43.8" cy="49.5" r="2" fill="currentColor" />
 
-        <div className="text-gray-500">
+            {/* Decorative accents */}
+            <circle cx="29" cy="70" r="2.6" stroke="currentColor" strokeWidth="1.8" />
+            <path d="M31.5 85V91M28.5 88H34.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+            <path d="M107 62L111 66M111 62L107 66" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+            <circle cx="107" cy="79" r="2.6" stroke="currentColor" strokeWidth="1.8" />
 
-          {viewSearchResults ? (
+            {/* Shopping bag handle */}
+            <path
+              d="M55 44V35C55 26.7 61.7 20 70 20C78.3 20 85 26.7 85 35V44"
+              stroke="currentColor"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+            />
 
-            <div className="flex gap-2">
-              No results found.
-              <FaSadTear
-                size={18}
-                className="mt-1"
-              />
-            </div>
+            {/* Shopping bag outline */}
+            <path
+              d="M47 44H93L99 102H41L47 44Z"
+              stroke="currentColor"
+              strokeWidth="3.5"
+              strokeLinejoin="round"
+            />
 
-          ) : viewFavourites ? (
+            {/* Sad face inside bag */}
+            <circle cx="59" cy="69" r="3.2" fill="currentColor" />
+            <circle cx="81" cy="69" r="3.2" fill="currentColor" />
+            <path
+              d="M62 86C64.2 81.2 75.8 81.2 78 86"
+              stroke="currentColor"
+              strokeWidth="3.2"
+              strokeLinecap="round"
+            />
+          </svg>
 
-            "No favourites yet."
+          <h3 className="mt-4 text-xl sm:text-2xl font-bold text-slate-600 dark:text-slate-200">
+            {viewFavourites ? "No Favourites Yet" : "No Products Found"}
+          </h3>
 
-          ) : (
-
-            <div className="flex flex-col md:flex-row gap-2">
-              No products available.
-              <GiMeltingIceCube
-                size={18}
-                className="mt-1"
-              />
-            </div>
-
-          )}
-
+          <p className="mt-2 text-sm sm:text-base text-slate-500 dark:text-slate-400 max-w-md leading-relaxed">
+            {viewSearchResults
+              ? "Your search did not match any products. Please try again."
+              : viewFavourites
+              ? "You haven't saved any favourite products yet. Browse our categories to add favourites."
+              : "No products matched this selection right now. Please select another category or try again."}
+          </p>
         </div>
-
       )}
 
       {productsToDisplay.map((product, index) => {
