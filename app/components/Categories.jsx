@@ -121,10 +121,10 @@ const Categories = () => {
     return (
       <section
         id="Categories"
-        className="w-full bg-gray-100 px-4 py-12"
+        className="w-full bg-gray-100 dark:bg-[#0B1220] px-4 py-12"
       >
         <h1
-          className={`${quick.className} text-3xl md:text-4xl text-center font-extrabold text-[#1C4672]`}
+          className={`${quick.className} text-3xl md:text-4xl text-center font-extrabold text-[#1C4672] dark:text-white`}
         >
           CATEGORIES
         </h1>
@@ -146,15 +146,15 @@ const Categories = () => {
     return (
       <section
         id="Categories"
-        className="w-full bg-gray-100 px-4 py-12"
+        className="w-full bg-gray-100 dark:bg-[#0B1220] px-4 py-12"
       >
         <h1
-          className={`${quick.className} text-3xl md:text-4xl text-center font-extrabold text-[#1C4672]`}
+          className={`${quick.className} text-3xl md:text-4xl text-center font-extrabold text-[#1C4672] dark:text-white`}
         >
           CATEGORIES
         </h1>
 
-        <p className="text-center text-gray-500 mt-6">
+        <p className="text-center text-gray-500 dark:text-slate-300 mt-6">
           No categories available.
         </p>
       </section>
@@ -166,13 +166,13 @@ const Categories = () => {
   return (
     <section
       id="Categories"
-      className="w-full bg-gray-100 text-black relative overflow-hidden px-2 py-10 md:py-12"
+      className="w-full bg-gray-100 dark:bg-[#0B1220] text-black dark:text-white relative overflow-hidden px-2 py-10 md:py-12"
     >
       {/* =====================================================
           TITLE
       ====================================================== */}
       <h1
-        className={`${quick.className} text-3xl md:text-4xl text-center mb-8 md:mb-10 font-extrabold text-[#1C4672]`}
+        className={`${quick.className} text-3xl md:text-4xl text-center mb-8 md:mb-10 font-extrabold text-[#1C4672] dark:text-white`}
       >
         CATEGORIES
       </h1>
@@ -190,11 +190,16 @@ const Categories = () => {
             p-2.5
             md:p-3
             bg-white/80
+            dark:bg-[#111C2E]/90
             hover:bg-white
+            dark:hover:bg-[#18263E]
             backdrop-blur-md
             rounded-full
             shadow-md
             text-[#0a1d37]
+            dark:text-white
+            dark:border
+            dark:border-[#1E304A]
             transition
             shrink-0
           "
@@ -227,6 +232,7 @@ const Categories = () => {
               md:text-3xl
               font-bold
               text-[#0a1d37]
+              dark:text-white
               text-center
               px-4
             `}
@@ -243,11 +249,16 @@ const Categories = () => {
             p-2.5
             md:p-3
             bg-white/80
+            dark:bg-[#111C2E]/90
             hover:bg-white
+            dark:hover:bg-[#18263E]
             backdrop-blur-md
             rounded-full
             shadow-md
             text-[#0a1d37]
+            dark:text-white
+            dark:border
+            dark:border-[#1E304A]
             transition
             shrink-0
           "
@@ -323,11 +334,15 @@ const Categories = () => {
                     rounded-2xl
                     bg-gradient-to-br
                     from-white/80
+                    dark:from-[#111C2E]
                     via-[#4C86C4]/10
+                    dark:via-[#18263E]
                     to-[#1C4672]/5
+                    dark:to-[#1C4672]/40
                     backdrop-blur-lg
                     border
                     border-white/70
+                    dark:border-[#1E304A]
                     shadow-sm
                     hover:shadow-lg
                     hover:-translate-y-1
@@ -347,14 +362,14 @@ const Categories = () => {
       className="object-contain"
     />
   ) : (
-    <div className="w-full h-full flex items-center justify-center text-[#4C86C4] text-xs text-center">
+    <div className="w-full h-full flex items-center justify-center text-[#4C86C4] dark:text-[#8FC0F4] text-xs text-center">
       No image
     </div>
   )}
 </div>
 
 {/* Option Name */}
-<span className="text-sm font-semibold text-[#0A1D37] text-center leading-tight px-2">
+<span className="text-sm font-semibold text-[#0A1D37] dark:text-white text-center leading-tight px-2">
   {item.name}
 </span>
                 </motion.button>
@@ -408,11 +423,15 @@ const Categories = () => {
                     rounded-2xl
                     bg-gradient-to-br
                     from-white/80
+                    dark:from-[#111C2E]
                     via-[#4C86C4]/10
+                    dark:via-[#18263E]
                     to-[#1C4672]/5
+                    dark:to-[#1C4672]/40
                     backdrop-blur-lg
                     border
                     border-white/70
+                    dark:border-[#1E304A]
                     shadow-sm
                     flex
                     flex-col
@@ -434,14 +453,14 @@ const Categories = () => {
       className="object-contain"
     />
   ) : (
-    <div className="w-full h-full flex items-center justify-center text-[#4C86C4] text-xs text-center">
+    <div className="w-full h-full flex items-center justify-center text-[#4C86C4] dark:text-[#8FC0F4] text-xs text-center">
       No image
     </div>
   )}
 </div>
 
 {/* Option Name */}
-<span className="text-sm font-semibold text-[#0A1D37] text-center leading-tight px-2">
+<span className="text-sm font-semibold text-[#0A1D37] dark:text-white text-center leading-tight px-2">
   {item.name}
 </span>
                 </motion.button>

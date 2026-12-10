@@ -131,7 +131,7 @@ ${question}`;
   useEffect(() => {
     const fetchFaqs = async () => {
       try {
-        const res = await fetch("/api/faqs");
+        const res = await fetch("/api/faqs", { cache: "no-store" });
         if (res.ok) {
           const json = await res.json();
           setFaqs(json.faqs || []);

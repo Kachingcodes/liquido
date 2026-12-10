@@ -237,7 +237,7 @@ export default function Faqs() {
 
         {/* Desktop Table */}
 
-        <div className="hidden md:block bg-white rounded-2xl border shadow-sm overflow-hidden mt-6">
+        <div className="hidden md:block bg-white rounded-2xl border shadow-sm overflow-x-auto mt-6">
 
           <table className="w-full">
 

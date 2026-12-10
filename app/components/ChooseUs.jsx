@@ -144,7 +144,7 @@ const ChooseUs = () => {
               >
                 <Droplet
                   size={16}
-                  className="text-[#04182e]"
+                  className="text-[#04182e] dark:text-white"
                 />
 
                 {text}

@@ -53,3 +53,31 @@ test("Layout & responsive guards prevent sidebar overlap, drawer hit interceptio
   assert.ok(adminLayout.includes("min-w-0 md:ml-64"));
   assert.ok(adminLayout.includes("min-h-dvh"));
 });
+
+test("Storefront Categories and dark hex text overrides maintain readable white/light text in dark mode", () => {
+  const categories = readRepoFile("app/components/Categories.jsx");
+  const chooseUs = readRepoFile("app/components/ChooseUs.jsx");
+  const bulk = readRepoFile("app/components/Bulk.jsx");
+  const topSide = readRepoFile("app/liquidostores/components/TopSide.jsx");
+  const css = readRepoFile("app/globals.css");
+
+  assert.ok(categories.includes("dark:bg-[#0B1220]"));
+  assert.ok(categories.includes("dark:text-white"));
+  assert.ok(categories.includes("dark:from-[#111C2E]"));
+  assert.ok(chooseUs.includes("dark:text-white"));
+  assert.ok(bulk.includes("dark:before:text-white"));
+  assert.ok(topSide.includes("dark:border-slate-500 text-black dark:text-white"));
+
+  for (const selector of [
+    ".text-\\[\\#0a1d37\\]",
+    ".text-\\[\\#0A1D37\\]",
+    ".text-\\[\\#04182e\\]",
+    ".text-\\[\\#0F172A\\]",
+    ".before\\:text-\\[\\#04182e\\]::before",
+    ".bg-\\[\\#F5F9FD\\]",
+    ".bg-\\[\\#F5F9FF\\]",
+    '.text-\\[\\#1C4672\\]:not([class*="dark:text-"])',
+  ]) {
+    assert.ok(css.includes(selector), `Missing dark-mode override selector: ${selector}`);
+  }
+});

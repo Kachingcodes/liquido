@@ -652,7 +652,7 @@ const TopSide = () => {
                                     ${
                                         selectedOption === option.id
                                             ? "bg-[#76abe3] text-white"
-                                            : "border border-black text-black hover:bg-[#67a1e3]"
+                                            : "border border-black dark:border-slate-500 text-black dark:text-white hover:bg-[#67a1e3] dark:hover:text-white"
                                     }
                                 `}
                             >

@@ -49,13 +49,13 @@ const Bulk = () => {
 
                 <div className="mt-8 md:mt-4">
                     <ul className="text-sm md:text-lg list-none space-y-2">
-                    <li className="before:content-['➜'] before:mr-2 before:text-[#04182e]">
+                    <li className="before:content-['➜'] before:mr-2 before:text-[#04182e] dark:before:text-white">
                         From estates to supermarkets, events to parties — no order is too big.
                     </li>
-                    <li className="before:content-['➜'] before:mr-2 before:text-[#04182e]">
+                    <li className="before:content-['➜'] before:mr-2 before:text-[#04182e] dark:before:text-white">
                         Whether it’s owambe, birthdays, weddings, or bulk stocking, get reliable bulk water delivery, flexible schedules, and cost-effective pricing — all tailored for your needs.
                     </li>
-                    <li className="before:content-['➜'] before:mr-2 before:text-[#04182e]">
+                    <li className="before:content-['➜'] before:mr-2 before:text-[#04182e] dark:before:text-white">
                         Connect with our sales rep or book directly through our B2B form.
                     </li>
                     </ul>
