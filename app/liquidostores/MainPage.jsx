@@ -185,10 +185,10 @@ if (!shopReady || loadingProducts) {
 
           <div
             key={`${product.id}-${index}`}
-            className="bg-white rounded-lg overflow-hidden shadow-sm w-full max-w-[300px] sm:max-w-none mx-auto"
+            className="bg-white rounded-lg overflow-hidden shadow-sm w-full max-w-[300px] sm:max-w-none mx-auto flex flex-col h-full"
           >
 
-            <div className="w-full aspect-square bg-[#015385] flex items-center justify-center overflow-hidden">
+            <div className="w-full aspect-square bg-[#015385] flex items-center justify-center overflow-hidden shrink-0">
 
               <ProductImage
                 image={product.image}
@@ -201,7 +201,7 @@ if (!shopReady || loadingProducts) {
 
             </div>
 
-            <div className="p-4 flex flex-col gap-2">
+            <div className="p-4 flex flex-col flex-1 gap-2">
 
               <div className="flex justify-between items-center">
 
@@ -247,7 +247,7 @@ if (!shopReady || loadingProducts) {
                 onClick={() =>
                   openProduct(product)
                 }
-                className="mt-2 w-full bg-[#1C4672] text-white py-2 rounded-md hover:opacity-90 transition"
+                className="mt-auto w-full bg-[#1C4672] text-white py-2 rounded-md hover:opacity-90 transition"
               >
                 Shop Now
               </button>

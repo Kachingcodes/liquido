@@ -170,8 +170,10 @@ test("Storefront ProductImage renders uniform #015385 Liquido branded framing fo
   const checkout = readRepoFile("app/checkout/CheckoutPage.jsx");
 
   assert.ok(productImage.includes('const LIQUIDO_CARD_BG = "#015385"'));
-  assert.ok(productImage.includes("getStickerShadow"));
-  assert.ok(productImage.includes('src="/logo.png"'));
+  assert.ok(productImage.includes("COMPOSITE_SIZE = 600"));
+  assert.ok(productImage.includes("normalizeToUniformCard"));
+  assert.ok(productImage.includes("detectSubjectBounds"));
+  assert.ok(productImage.includes('"/logo.png"'));
   assert.ok(productImage.includes("brandedFrame"));
 
   assert.ok(mainPage.includes("brandedFrame"));
