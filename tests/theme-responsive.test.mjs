@@ -65,7 +65,7 @@ test("Storefront Categories and dark hex text overrides maintain readable white/
   assert.ok(categories.includes("dark:text-white"));
   assert.ok(categories.includes("dark:from-[#111C2E]"));
   assert.ok(chooseUs.includes("dark:text-white"));
-  assert.ok(bulk.includes("dark:before:text-white"));
+  assert.ok(bulk.includes("dark:text-white"));
   assert.ok(topSide.includes("dark:border-slate-500 text-black dark:text-white"));
 
   for (const selector of [
@@ -80,4 +80,29 @@ test("Storefront Categories and dark hex text overrides maintain readable white/
   ]) {
     assert.ok(css.includes(selector), `Missing dark-mode override selector: ${selector}`);
   }
+});
+
+test("Redesigned Bulk, Trusted, and Testimonials sections keep B2B structure, branding, and controls", () => {
+  const bulk = readRepoFile("app/components/Bulk.jsx");
+  const trusted = readRepoFile("app/components/Trusted.jsx");
+  const testimonials = readRepoFile("app/components/Testimonials.jsx");
+
+  // Bulk Orders two-column feature + CTA
+  assert.ok(bulk.includes("lg:grid-cols-12"));
+  assert.ok(bulk.includes("Request a Bulk Order"));
+  assert.ok(bulk.includes("BulkBookingModal"));
+  assert.ok(bulk.includes("bg-[#F4F8FC]"));
+
+  // Trusted By brand showcase
+  assert.ok(trusted.includes("Trusted by Businesses Across Nigeria"));
+  assert.ok(trusted.includes("/api/adverts/trusted"));
+  assert.ok(trusted.includes("object-contain"));
+  assert.ok(trusted.includes("bg-[#1C4672]"));
+
+  // Testimonials 3-card grid + carousel + fields
+  assert.ok(testimonials.includes("What Our Customers Are Saying"));
+  assert.ok(testimonials.includes("md:grid-cols-3"));
+  assert.ok(testimonials.includes("test.company"));
+  assert.ok(testimonials.includes("Previous testimonials"));
+  assert.ok(testimonials.includes("Next testimonials"));
 });

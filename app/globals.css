@@ -131,11 +131,11 @@ html.dark .hover\:bg-white:hover:not([class*="dark:hover:bg-"]) {
   background-color: #18263e;
 }
 
-html.dark .bg-gray-50,
-html.dark .bg-slate-50,
-html.dark .bg-\[\#FAFCFE\],
-html.dark .bg-\[\#F8FBFE\],
-html.dark .bg-\[\#F0F6FC\] {
+html.dark .bg-gray-50:not([class*="dark:bg-"]),
+html.dark .bg-slate-50:not([class*="dark:bg-"]),
+html.dark .bg-\[\#FAFCFE\]:not([class*="dark:bg-"]),
+html.dark .bg-\[\#F8FBFE\]:not([class*="dark:bg-"]),
+html.dark .bg-\[\#F0F6FC\]:not([class*="dark:bg-"]) {
   background-color: #0b1220;
 }
 

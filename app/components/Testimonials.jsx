@@ -3,70 +3,31 @@
 import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Quicksand } from "next/font/google";
-import {
-  ArrowBigLeft,
-  ArrowBigRight,
-  MessageCircle,
-  Loader2,
-  Star,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Quote, Star } from "lucide-react";
 
 const quick = Quicksand({
   subsets: ["latin"],
   weight: ["700"],
 });
 
-const containerVariants = {
-  hidden: {},
-  visible: {
-    transition: {
-      staggerChildren: 0.4,
-    },
-  },
-};
-
-const itemVariants = {
-  hidden: { opacity: 0, x: 80 },
-  visible: {
-    opacity: 1,
-    x: 0,
-    transition: { duration: 0.5 },
-  },
-  exit: {
-    opacity: 0,
-    x: -80,
-    transition: { duration: 0.3 },
-  },
-};
+const VISIBLE_REVIEWS = 3;
 
 const Testimonials = () => {
   const [testimonials, setTestimonials] = useState([]);
   const [currentReview, setCurrentReview] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  const visibleReviews = 3;
-
-  /*
-   * =========================================================
-   * FETCH VISIBLE TESTIMONIALS
-   * =========================================================
-   */
-
   useEffect(() => {
     const fetchTestimonials = async () => {
       try {
         setLoading(true);
-
         const res = await fetch("/api/testimonials");
         if (res.ok) {
           const json = await res.json();
           setTestimonials(json.testimonials || []);
         }
       } catch (error) {
-        console.error(
-          "Error fetching testimonials:",
-          error
-        );
+        console.error("Error fetching testimonials:", error);
       } finally {
         setLoading(false);
       }
@@ -75,89 +36,45 @@ const Testimonials = () => {
     fetchTestimonials();
   }, []);
 
-  /*
-   * =========================================================
-   * NEXT
-   * =========================================================
-   */
+  const totalPages = Math.max(1, Math.ceil(testimonials.length / VISIBLE_REVIEWS));
+  const currentPage = Math.floor(currentReview / VISIBLE_REVIEWS);
 
   const nextReview = () => {
-    if (testimonials.length <= visibleReviews) return;
-
+    if (testimonials.length <= VISIBLE_REVIEWS) return;
     setCurrentReview((prev) => {
-      const next = prev + visibleReviews;
-
+      const next = prev + VISIBLE_REVIEWS;
       return next >= testimonials.length ? 0 : next;
     });
   };
 
-  /*
-   * =========================================================
-   * PREVIOUS
-   * =========================================================
-   */
-
   const prevReview = () => {
-    if (testimonials.length <= visibleReviews) return;
-
+    if (testimonials.length <= VISIBLE_REVIEWS) return;
     setCurrentReview((prev) => {
-      const previous = prev - visibleReviews;
-
+      const previous = prev - VISIBLE_REVIEWS;
       return previous < 0
-        ? Math.max(
-            0,
-            testimonials.length - visibleReviews
-          )
+        ? Math.max(0, (totalPages - 1) * VISIBLE_REVIEWS)
         : previous;
     });
   };
 
-  /*
-   * =========================================================
-   * CURRENT TESTIMONIALS
-   * =========================================================
-   */
-
   const visibleTestimonials = testimonials.slice(
     currentReview,
-    currentReview + visibleReviews
+    currentReview + VISIBLE_REVIEWS
   );
-
-  /*
-   * =========================================================
-   * LOADING
-   * =========================================================
-   */
 
   if (loading) {
     return (
       <section
         id="Testimonials"
-        className="
-          w-full
-          flex
-          justify-center
-          items-center
-          bg-white
-          text-black
-          px-8
-          py-12
-          md:py-16
-        "
+        className="w-full flex justify-center items-center bg-white dark:bg-[#111C2E] px-6 py-16 md:py-24 transition-colors"
       >
         <Loader2
           size={30}
-          className="animate-spin text-[#1C4672]"
+          className="animate-spin text-[#1C4672] dark:text-[#8FC0F4]"
         />
       </section>
     );
   }
-
-  /*
-   * =========================================================
-   * NO VISIBLE TESTIMONIALS
-   * =========================================================
-   */
 
   if (testimonials.length === 0) {
     return null;
@@ -166,270 +83,135 @@ const Testimonials = () => {
   return (
     <section
       id="Testimonials"
-      className="
-        w-full
-        flex
-        justify-center
-        items-start
-        bg-white
-        text-black
-        relative
-        overflow-hidden
-        px-8
-        py-8
-        md:py-16
-      "
+      className="w-full bg-white dark:bg-[#111C2E] text-[#0A1D37] dark:text-white py-16 md:py-24 overflow-hidden transition-colors"
     >
-      <div
-        className="
-          flex
-          w-full
-          max-w-7xl
-          flex-col
-          md:flex-row
-          items-start
-          justify-between
-          gap-6
-          lg:gap-10
-        "
-      >
-
-        {/* =====================================================
-            LEFT SECTION
-        ====================================================== */}
-
-        <div
-          className="
-            w-full
-            md:w-1/4
-            flex
-            flex-col
-            gap-4
-            md:items-start
-            items-center
-          "
-        >
-          <h1
-            className={`
-              ${quick.className}
-              text-3xl
-              md:text-4xl
-              text-center
-              md:text-left
-            `}
-          >
-            What Our Customers Are Saying
-          </h1>
-
-          {/* Desktop Controls */}
-
-          {testimonials.length > visibleReviews && (
-            <div
-              className="
-                hidden
-                md:flex
-                flex-row
-                gap-3
-                text-black
-                items-center
-                justify-center
-              "
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        {/* Header Row */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+          <div className="text-center md:text-left max-w-2xl">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#4C86C4] dark:text-[#8FC0F4]">
+              Customer Reviews
+            </p>
+            <h2
+              className={`${quick.className} mt-2.5 text-3xl sm:text-4xl font-bold text-[#0A1D37] dark:text-white leading-tight`}
             >
-              <ArrowBigLeft
+              What Our Customers Are Saying
+            </h2>
+          </div>
+
+          {testimonials.length > VISIBLE_REVIEWS && (
+            <div className="flex items-center justify-center gap-3 shrink-0">
+              <button
+                type="button"
                 onClick={prevReview}
-                className="
-                  cursor-pointer
-                  hover:scale-110
-                  transition
-                  hover:text-[#1C4672]
-                "
-              />
-
-              <MessageCircle />
-              <MessageCircle />
-              <MessageCircle />
-
-              <ArrowBigRight
+                aria-label="Previous testimonials"
+                className="w-11 h-11 rounded-full bg-[#F4F8FC] hover:bg-[#1C4672] text-[#1C4672] hover:text-white dark:bg-[#18263E] dark:text-white dark:hover:bg-[#4C86C4] border border-slate-200/80 dark:border-[#243958] flex items-center justify-center transition-colors shadow-xs cursor-pointer"
+              >
+                <ChevronLeft size={20} />
+              </button>
+              <button
+                type="button"
                 onClick={nextReview}
-                className="
-                  cursor-pointer
-                  hover:scale-110
-                  transition
-                  hover:text-[#1C4672]
-                "
-              />
+                aria-label="Next testimonials"
+                className="w-11 h-11 rounded-full bg-[#F4F8FC] hover:bg-[#1C4672] text-[#1C4672] hover:text-white dark:bg-[#18263E] dark:text-white dark:hover:bg-[#4C86C4] border border-slate-200/80 dark:border-[#243958] flex items-center justify-center transition-colors shadow-xs cursor-pointer"
+              >
+                <ChevronRight size={20} />
+              </button>
             </div>
           )}
         </div>
 
-        {/* =====================================================
-            TESTIMONIALS GRID
-        ====================================================== */}
-
-        <motion.div
-          className="
-            grid
-            grid-cols-1
-            md:grid-cols-3
-            gap-5
-            md:gap-8
-            lg:gap-12
-            flex-1
-          "
-          variants={containerVariants}
-          initial="hidden"
-          animate="visible"
-          key={currentReview}
-        >
-          <AnimatePresence mode="wait">
-
+        {/* Three Responsive Testimonial Cards */}
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={currentReview}
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -14 }}
+            transition={{ duration: 0.3 }}
+            className="mt-10 md:mt-12 grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8"
+          >
             {visibleTestimonials.map((test) => {
-
-              // Make sure rating is a valid number between 0 and 5
-              const rating = Math.min(
-                5,
-                Math.max(0, Number(test.rating) || 0)
-              );
+              const rating = Math.min(5, Math.max(0, Number(test.rating) || 0));
+              const initial = (test.name || "L").trim().charAt(0).toUpperCase();
+              const companyLabel =
+                test.company || test.organization || "Verified Customer";
 
               return (
-                <motion.div
+                <article
                   key={test.id}
-                  variants={itemVariants}
-                  initial="hidden"
-                  animate="visible"
-                  exit="exit"
-                  className="
-                    flex
-                    flex-col
-                    rounded-2xl
-                    overflow-hidden
-                    shadow-md
-                    shadow-[#000000]/40
-                    min-h-[170px]
-                    md:min-h-[240px]
-                  "
+                  className="group rounded-2xl bg-[#F8FBFE] dark:bg-[#18263E] border border-slate-200/80 dark:border-[#243958] shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 p-6 sm:p-8 flex flex-col justify-between min-w-0"
                 >
+                  {/* Rating + Quote Mark */}
+                  <div className="flex items-center justify-between gap-3">
+                    <div
+                      className="flex items-center gap-1"
+                      aria-label={`${rating} out of 5 stars`}
+                    >
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <Star
+                          key={star}
+                          size={16}
+                          fill={star <= rating ? "currentColor" : "none"}
+                          className={
+                            star <= rating
+                              ? "text-[#F5B301]"
+                              : "text-slate-300 dark:text-slate-600"
+                          }
+                        />
+                      ))}
+                    </div>
 
-                  {/* =================================================
-                      REVIEW
-                  ================================================== */}
-
-                  <div
-                    className="
-                      text-black
-                      p-4
-                      md:p-5
-                      text-center
-                      flex-grow
-                      text-sm
-                      md:text-md
-                    "
-                  >
-
-                    {/* REVIEW TEXT */}
-
-                    <p className="italic leading-relaxed">
-                      {test.review}
-                    </p>
-
+                    <Quote
+                      size={24}
+                      aria-hidden="true"
+                      className="text-[#4C86C4]/30 dark:text-[#8FC0F4]/25 shrink-0"
+                    />
                   </div>
 
-                    {/* =================================================
-                        CUSTOMER + RATING
-                    ================================================= */}
+                  {/* Review Copy */}
+                  <p className="mt-5 mb-7 flex-grow text-slate-700 dark:text-slate-200 text-[15px] sm:text-base leading-relaxed">
+                    &ldquo;{test.review}&rdquo;
+                  </p>
 
-                    <div
-                    className="
-                        bg-[#4C86C4]
-                        text-black
-                        flex
-                        flex-row
-                        items-center
-                        justify-between
-                        gap-3
-                        p-3
-                        md:p-4
-                    "
-                    >
-                    {/* CUSTOMER NAME */}
-
-                    <p className="font-semibold text-md">
+                  {/* Customer Name & Company */}
+                  <div className="pt-5 border-t border-slate-200/80 dark:border-[#243958] flex items-center gap-3.5">
+                    <div className="w-10 h-10 rounded-full bg-[#1C4672] dark:bg-[#4C86C4] text-white font-bold text-sm flex items-center justify-center shrink-0">
+                      {initial}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-bold text-[#0A1D37] dark:text-white text-sm sm:text-base truncate">
                         {test.name}
-                    </p>
-
-                    {/* STARS */}
-
-                    <div className="flex items-center gap-0.5">
-                        {[1, 2, 3, 4, 5].map((star) => (
-                        <Star
-                            key={star}
-                            size={15}
-                            fill={
-                            star <= (Number(test.rating) || 0)
-                                ? "currentColor"
-                                : "none"
-                            }
-                            className={
-                            star <= (Number(test.rating) || 0)
-                                ? "text-[#F5B301]"
-                                : "text-white/40"
-                            }
-                        />
-                        ))}
+                      </p>
+                      <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 truncate">
+                        {companyLabel}
+                      </p>
                     </div>
-                    </div>
-
-                </motion.div>
+                  </div>
+                </article>
               );
             })}
+          </motion.div>
+        </AnimatePresence>
 
-          </AnimatePresence>
-        </motion.div>
-
-        {/* =====================================================
-            MOBILE CONTROLS
-        ====================================================== */}
-
-        {testimonials.length > visibleReviews && (
-          <div
-            className="
-              md:hidden
-              flex
-              flex-row
-              w-full
-              text-black
-              items-center
-              justify-evenly
-              mb-10
-            "
-          >
-            <ArrowBigLeft
-              onClick={prevReview}
-              className="
-                cursor-pointer
-                hover:scale-110
-                transition
-                hover:text-[#1C4672]
-              "
-            />
-
-            <MessageCircle />
-            <MessageCircle />
-            <MessageCircle />
-
-            <ArrowBigRight
-              onClick={nextReview}
-              className="
-                cursor-pointer
-                hover:scale-110
-                transition
-                hover:text-[#1C4672]
-              "
-            />
-
+        {/* Pagination Dots */}
+        {testimonials.length > VISIBLE_REVIEWS && (
+          <div className="mt-8 flex items-center justify-center gap-2">
+            {Array.from({ length: totalPages }).map((_, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => setCurrentReview(idx * VISIBLE_REVIEWS)}
+                aria-label={`View testimonials page ${idx + 1}`}
+                className={`h-2.5 rounded-full transition-all cursor-pointer ${
+                  idx === currentPage
+                    ? "w-8 bg-[#1C4672] dark:bg-[#8FC0F4]"
+                    : "w-2.5 bg-slate-300 dark:bg-slate-600 hover:bg-[#4C86C4]"
+                }`}
+              />
+            ))}
           </div>
         )}
-
       </div>
     </section>
   );
