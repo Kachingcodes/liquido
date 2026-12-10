@@ -17,6 +17,8 @@ import toast from "react-hot-toast";
 const ProductForm = ({
   mode,
   product,
+  initialSection = null,
+  initialCategories = [],
   onClose,
   onSuccess,
 }) => {
@@ -29,7 +31,11 @@ const ProductForm = ({
   };
 
   const [selectedImage, setSelectedImage] = useState(null);
-  const [categories, setCategories] = useState([]);
+  const [categories, setCategories] = useState(() =>
+    Array.isArray(initialCategories)
+      ? initialCategories.filter((cat) => cat.active)
+      : []
+  );
   const [options, setOptions] = useState([]);
   const [loading, setLoading] = useState(false);
   const [previewUrl, setPreviewUrl] = useState("");
@@ -88,14 +94,62 @@ const ProductForm = ({
         isVisible: product.isVisible ?? true,
         minOrderQty: minQty,
       });
+    } else if (mode === "duplicate" && product) {
+      const minQty = Math.max(1, Number(product.minOrderQty || 1));
+      setHasMinOrder(minQty > 1);
+      setFormData({
+        name: product.name ? `${product.name} (Copy)` : "",
+
+        categories:
+          typeof product.categories === "object"
+            ? product.categories.id
+            : product.categories || "",
+
+        options:
+          typeof product.options === "object"
+            ? product.options.id
+            : product.options || "",
+
+        image: product.image || null,
+
+        variants:
+          product.variants?.length > 0
+            ? product.variants.map((v) => ({
+                volume: v.volume ?? "",
+                packSize: v.packSize ?? "",
+                price: v.price ?? "",
+                stock: v.stock ?? "",
+                variantId: crypto.randomUUID(),
+              }))
+            : [emptyVariant],
+
+        isVisible: false,
+        minOrderQty: minQty,
+      });
     } else if (mode === "add") {
       setHasMinOrder(false);
     }
   }, [mode, product]);
 
+  useEffect(() => {
+    if (initialSection === "variants") {
+      const timer = setTimeout(() => {
+        document
+          .getElementById("product-variants-section")
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 120);
+      return () => clearTimeout(timer);
+    }
+  }, [initialSection]);
+
   // ================= FETCH CATEGORIES =================
 
   useEffect(() => {
+    if (Array.isArray(initialCategories) && initialCategories.length > 0) {
+      setCategories(initialCategories.filter((cat) => cat.active));
+      return;
+    }
+
     const fetchCategories = async () => {
       try {
         const res = await fetch("/api/admin/categories", { cache: "no-store" });
@@ -111,7 +165,7 @@ const ProductForm = ({
     };
 
     fetchCategories();
-  }, []);
+  }, [initialCategories]);
 
   // ================= FETCH OPTIONS =================
 
@@ -199,7 +253,7 @@ const ProductForm = ({
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (mode === "add" && !selectedImage) {
+    if ((mode === "add" || mode === "duplicate") && !selectedImage && !formData.image) {
       toast.error("Please select a product image.");
       return;
     }
@@ -287,7 +341,7 @@ const ProductForm = ({
 
       // ================= ADD =================
 
-      if (mode === "add") {
+      if (mode === "add" || mode === "duplicate") {
         const res = await fetch("/api/admin/products", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -298,7 +352,11 @@ const ProductForm = ({
           throw new Error(payload.error || "Failed to save product.");
         }
 
-        toast.success("Product saved successfully");
+        toast.success(
+          mode === "duplicate"
+            ? "Product duplicated successfully"
+            : "Product saved successfully"
+        );
       }
 
       // ================= UPDATE =================
@@ -364,13 +422,19 @@ const ProductForm = ({
                   <h2 className="text-xl md:text-2xl font-bold text-gray-900">
                     {mode === "add"
                       ? "Add Product"
+                      : mode === "duplicate"
+                      ? "Duplicate Product"
+                      : initialSection === "variants"
+                      ? "Manage Variants"
                       : "Edit Product"}
                   </h2>
 
                   <p className="text-sm text-gray-500 mt-0.5">
                     {mode === "add"
                       ? "Add a new product to your store."
-                      : "Update your product information."}
+                      : mode === "duplicate"
+                      ? "Create a copy from an existing product."
+                      : "Update your product information and variants."}
                   </p>
 
                 </div>
@@ -691,7 +755,7 @@ const ProductForm = ({
 
             {/* ================= VARIANTS ================= */}
 
-            <section>
+            <section id="product-variants-section">
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
 
@@ -891,6 +955,8 @@ const ProductForm = ({
                   ? "Saving..."
                   : mode === "add"
                   ? "Add Product"
+                  : mode === "duplicate"
+                  ? "Create Duplicate"
                   : "Update Product"}
 
               </button>

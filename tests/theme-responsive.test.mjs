@@ -119,3 +119,35 @@ test("Features keep icons dark-colored and Store empty state shows centered No P
   assert.ok(mainPage.includes("No Products Found"));
   assert.ok(css.includes("@keyframes trusted-marquee"));
 });
+
+test("Redesigned admin Products page includes overview metrics, filters, and all 6 product actions", () => {
+  const productsPage = readRepoFile("app/admin/products/page.js");
+  const filterBar = readRepoFile("app/admin/products/FilterBar.jsx");
+  const actionMenu = readRepoFile("app/admin/products/ProductActionMenu.jsx");
+  const productForm = readRepoFile("app/admin/products/ProductForm.jsx");
+
+  for (const label of ["Total Products", "Visible Products", "Total Variants", "Add Product"]) {
+    assert.ok(productsPage.includes(label), `Missing overview/header element: ${label}`);
+  }
+  assert.ok(productsPage.includes("handleManageVariants"));
+  assert.ok(productsPage.includes("handleDuplicateProduct"));
+
+  for (const filterLabel of ["All Categories", "All Status", "All Variants", "Reset"]) {
+    assert.ok(filterBar.includes(filterLabel), `Missing filter control: ${filterLabel}`);
+  }
+
+  for (const actionLabel of [
+    "View Product",
+    "Edit Product",
+    "Manage Variants",
+    "Duplicate Product",
+    "Hide Product",
+    "Show Product",
+    "Delete Product",
+  ]) {
+    assert.ok(actionMenu.includes(actionLabel), `Missing action item: ${actionLabel}`);
+  }
+
+  assert.ok(productForm.includes('mode === "duplicate"'));
+  assert.ok(productForm.includes('initialSection === "variants"'));
+});

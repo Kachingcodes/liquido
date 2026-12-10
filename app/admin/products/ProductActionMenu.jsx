@@ -2,9 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  MoreHorizontal,
+  MoreVertical,
   Eye,
+  EyeOff,
   Pencil,
+  Layers,
+  Copy,
   Trash2,
 } from "lucide-react";
 
@@ -12,158 +15,144 @@ export default function ProductActionMenu({
   product,
   onView,
   onEdit,
+  onManageVariants,
+  onDuplicate,
+  onVisibilityChange,
   onDelete,
+  openUpward = false,
 }) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef(null);
 
-  // Close when clicking outside
   useEffect(() => {
     const handleClickOutside = (event) => {
-      if (
-        menuRef.current &&
-        !menuRef.current.contains(event.target)
-      ) {
+      if (menuRef.current && !menuRef.current.contains(event.target)) {
         setOpen(false);
       }
     };
 
     document.addEventListener("mousedown", handleClickOutside);
-
-    return () => {
-      document.removeEventListener(
-        "mousedown",
-        handleClickOutside
-      );
-    };
+    return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const handleAction = (action) => {
-    action(product);
+  const isVisible = product?.isVisible !== false;
+
+  const handleAction = (fn) => {
+    if (typeof fn === "function") {
+      fn(product);
+    }
     setOpen(false);
   };
 
   return (
-    <div
-      ref={menuRef}
-      className="relative inline-flex"
-    >
-      {/* Action Button */}
+    <div ref={menuRef} className="relative inline-flex">
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        aria-label="Product actions"
+        aria-label={`Actions for ${product?.name || "product"}`}
         aria-expanded={open}
-        className={`flex h-9 w-9 items-center justify-center rounded-lg border transition-all duration-200 ${
+        className={`flex h-9 w-9 items-center justify-center rounded-xl border transition-all duration-150 cursor-pointer ${
           open
-            ? "border-[#1C4672]/20 bg-[#1C4672]/10 text-[#1C4672]"
-            : "border-transparent text-gray-500 hover:border-gray-200 hover:bg-gray-50 hover:text-gray-800"
+            ? "border-[#1C4672]/25 bg-[#1C4672]/10 text-[#1C4672] dark:border-[#8FC0F4]/30 dark:bg-[#4C86C4]/20 dark:text-[#8FC0F4]"
+            : "border-slate-200/80 dark:border-[#243958] bg-white dark:bg-[#111C2E] text-slate-500 dark:text-slate-300 hover:border-[#1C4672]/30 hover:bg-[#F5F9FD] dark:hover:bg-[#18263E] hover:text-[#1C4672] dark:hover:text-white"
         }`}
       >
-        <MoreHorizontal size={19} strokeWidth={2} />
+        <MoreVertical size={17} strokeWidth={2} />
       </button>
 
-      {/* Dropdown */}
       {open && (
         <div
-          className="
-            absolute right-0 top-full z-50 mt-2
-            w-48
-            overflow-hidden
-            rounded-xl
-            border border-gray-100
-            bg-white
-            p-1.5
-            shadow-[0_10px_35px_rgba(0,0,0,0.12)]
-            animate-in fade-in slide-in-from-top-1
-            duration-150
-          "
+          role="menu"
+          className={`
+            absolute right-0 z-50 w-52 overflow-hidden rounded-xl
+            border border-slate-200/90 dark:border-[#243958]
+            bg-white dark:bg-[#111C2E] p-1.5
+            shadow-[0_14px_38px_rgba(15,23,42,0.16)]
+            ${openUpward ? "bottom-full mb-2" : "top-full mt-2"}
+          `}
         >
-          {/* View */}
-          <button
-            type="button"
-            onClick={() => handleAction(onView)}
-            className="
-              group flex w-full items-center gap-3
-              rounded-lg px-3 py-2.5
-              text-left text-sm font-medium text-gray-700
-              transition-colors
-              hover:bg-gray-50 hover:text-[#1C4672]
-            "
-          >
-            <span
-              className="
-                flex h-8 w-8 items-center justify-center
-                rounded-lg bg-gray-100
-                text-gray-500
-                transition-colors
-                group-hover:bg-[#1C4672]/10
-                group-hover:text-[#1C4672]
-              "
+          {onView && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handleAction(onView)}
+              className="group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-[#F5F9FD] dark:hover:bg-[#18263E] hover:text-[#1C4672] dark:hover:text-white transition-colors cursor-pointer"
             >
-              <Eye size={16} />
-            </span>
+              <Eye size={15} className="text-slate-400 group-hover:text-[#1C4672] dark:group-hover:text-[#8FC0F4] shrink-0" />
+              <span>View Product</span>
+            </button>
+          )}
 
-            <span>View Product</span>
-          </button>
-
-          {/* Edit */}
           {onEdit && (
             <button
               type="button"
+              role="menuitem"
               onClick={() => handleAction(onEdit)}
-              className="
-                group flex w-full items-center gap-3
-                rounded-lg px-3 py-2.5
-                text-left text-sm font-medium text-gray-700
-                transition-colors
-                hover:bg-gray-50 hover:text-[#1C4672]
-              "
+              className="group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-[#F5F9FD] dark:hover:bg-[#18263E] hover:text-[#1C4672] dark:hover:text-white transition-colors cursor-pointer"
             >
-              <span
-                className="
-                  flex h-8 w-8 items-center justify-center
-                  rounded-lg bg-gray-100
-                  text-gray-500
-                  transition-colors
-                  group-hover:bg-[#1C4672]/10
-                  group-hover:text-[#1C4672]
-                "
-              >
-                <Pencil size={16} />
-              </span>
-
+              <Pencil size={15} className="text-slate-400 group-hover:text-[#1C4672] dark:group-hover:text-[#8FC0F4] shrink-0" />
               <span>Edit Product</span>
             </button>
           )}
 
-          {/* Delete */}
+          {onManageVariants && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handleAction(onManageVariants)}
+              className="group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-[#F5F9FD] dark:hover:bg-[#18263E] hover:text-[#1C4672] dark:hover:text-white transition-colors cursor-pointer"
+            >
+              <Layers size={15} className="text-slate-400 group-hover:text-[#1C4672] dark:group-hover:text-[#8FC0F4] shrink-0" />
+              <span>Manage Variants</span>
+            </button>
+          )}
+
+          {onDuplicate && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handleAction(onDuplicate)}
+              className="group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-[#F5F9FD] dark:hover:bg-[#18263E] hover:text-[#1C4672] dark:hover:text-white transition-colors cursor-pointer"
+            >
+              <Copy size={15} className="text-slate-400 group-hover:text-[#1C4672] dark:group-hover:text-[#8FC0F4] shrink-0" />
+              <span>Duplicate Product</span>
+            </button>
+          )}
+
+          {onVisibilityChange && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                onVisibilityChange(product.id, !isVisible);
+                setOpen(false);
+              }}
+              className="group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-[#F5F9FD] dark:hover:bg-[#18263E] hover:text-[#1C4672] dark:hover:text-white transition-colors cursor-pointer"
+            >
+              {isVisible ? (
+                <>
+                  <EyeOff size={15} className="text-slate-400 group-hover:text-[#1C4672] dark:group-hover:text-[#8FC0F4] shrink-0" />
+                  <span>Hide Product</span>
+                </>
+              ) : (
+                <>
+                  <Eye size={15} className="text-slate-400 group-hover:text-[#1C4672] dark:group-hover:text-[#8FC0F4] shrink-0" />
+                  <span>Show Product</span>
+                </>
+              )}
+            </button>
+          )}
+
           {onDelete && (
             <>
-              <div className="my-1.5 h-px bg-gray-100" />
+              <div className="my-1.5 h-px bg-slate-100 dark:bg-[#1E304A]" />
               <button
                 type="button"
+                role="menuitem"
                 onClick={() => handleAction(onDelete)}
-                className="
-                  group flex w-full items-center gap-3
-                  rounded-lg px-3 py-2.5
-                  text-left text-sm font-medium text-red-600
-                  transition-colors
-                  hover:bg-red-50
-                "
+                className="group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs sm:text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors cursor-pointer"
               >
-                <span
-                  className="
-                    flex h-8 w-8 items-center justify-center
-                    rounded-lg bg-red-50
-                    text-red-500
-                    transition-colors
-                    group-hover:bg-red-100
-                  "
-                >
-                  <Trash2 size={16} />
-                </span>
-
+                <Trash2 size={15} className="text-red-500 dark:text-red-400 shrink-0" />
                 <span>Delete Product</span>
               </button>
             </>

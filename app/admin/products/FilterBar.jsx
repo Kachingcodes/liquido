@@ -1,160 +1,146 @@
 "use client";
 
-import React, { useState } from "react";
-import { Search, Plus, RotateCcw } from "lucide-react";
-import NotificationBell from "../components/NotificationBell";
+import React from "react";
+import { Search, RotateCcw, SlidersHorizontal } from "lucide-react";
 
 const FilterBar = ({
+  filters,
+  categoryOptions = [],
   onFilterChange,
-  onAddClick,
-  lowStockAlerts = [],
-  onSelectLowStockProduct,
+  onReset,
 }) => {
-  const [searchTerm, setSearchTerm] = useState("");
+  const {
+    searchTerm = "",
+    categoryId = "all",
+    displayStatus = "all",
+    variantFilter = "all",
+  } = filters || {};
 
-  const handleSearchChange = (value) => {
-    setSearchTerm(value);
+  const hasActiveFilters =
+    Boolean(searchTerm.trim()) ||
+    categoryId !== "all" ||
+    displayStatus !== "all" ||
+    variantFilter !== "all";
 
-    onFilterChange({
-      searchTerm: value,
-      minPrice: "",
-      maxPrice: "",
-    });
-  };
-
-  const handleReset = () => {
-    setSearchTerm("");
-
-    onFilterChange({
-      searchTerm: "",
-      minPrice: "",
-      maxPrice: "",
+  const updateField = (field, value) => {
+    onFilterChange?.({
+      ...filters,
+      [field]: value,
     });
   };
 
   return (
-    <div className="mt-6">
-      <div className="bg-white border border-gray-100 rounded-2xl shadow-sm p-4">
+    <div className="mt-5">
+      <div className="bg-white dark:bg-[#111C2E] border border-slate-200/80 dark:border-[#1E304A] rounded-2xl shadow-sm p-4 transition-colors">
         <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-          {/* ================= SEARCH ================= */}
-          <div className="relative flex-1">
+          {/* Search Input */}
+          <div className="relative flex-1 min-w-0">
             <Search
-              size={18}
-              className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
+              size={17}
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
             />
-
             <input
               type="text"
               value={searchTerm}
-              onChange={(e) => handleSearchChange(e.target.value)}
-              placeholder="Search products..."
+              onChange={(e) => updateField("searchTerm", e.target.value)}
+              placeholder="Search products by name, category, or option..."
+              aria-label="Search products"
               className="
-                w-full
-                h-12
-                rounded-xl
-                border border-gray-200
-                bg-gray-50
-                pl-11
-                pr-4
-                text-sm
-                text-gray-700
-                placeholder:text-gray-400
-                outline-none
-                transition
-                focus:bg-white
-                focus:border-[#4C86C4]
-                focus:ring-4
-                focus:ring-[#8FC0F4]/15
+                w-full h-[42px] rounded-xl border border-slate-200 dark:border-[#243958]
+                bg-slate-50 dark:bg-[#0B1220] pl-10 pr-4 text-sm
+                text-slate-700 dark:text-slate-200 placeholder:text-slate-400
+                outline-none transition
+                focus:bg-white dark:focus:bg-[#111C2E] focus:border-[#1C4672]
+                focus:ring-3 focus:ring-[#8FC0F4]/25
               "
             />
           </div>
 
-          {/* ================= ACTIONS ================= */}
-          <div className="flex items-center gap-3">
-            {/* Notifications */}
-            <NotificationBell
-              alerts={lowStockAlerts}
-              title="Low Stock Alerts"
-              emptyText="All products have healthy stock (more than 2 units remaining)."
-              onAlertClick={(alert) => {
-                if (alert?.product && typeof onSelectLowStockProduct === "function") {
-                  onSelectLowStockProduct(alert.product);
-                }
-              }}
-              buttonClassName="
-                relative
-                h-12
-                w-12
-                shrink-0
-                rounded-xl
-                border border-gray-200
-                bg-white
-                text-gray-500
-                flex
-                items-center
-                justify-center
-                hover:bg-[#F5F9FD]
-                hover:text-[#1C4672]
-                hover:border-[#8FC0F4]/40
-                transition
-              "
-            />
+          {/* Filter Dropdowns + Reset */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:items-center gap-3 shrink-0">
+            {/* Category Filter */}
+            <div className="relative lg:w-52">
+              <SlidersHorizontal
+                size={15}
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+              />
+              <select
+                value={categoryId}
+                onChange={(e) => updateField("categoryId", e.target.value)}
+                aria-label="Filter by category"
+                className="
+                  w-full py-2.5 leading-5 rounded-xl border border-slate-200 dark:border-[#243958]
+                  bg-slate-50 dark:bg-[#0B1220] pl-10 pr-3 text-sm
+                  text-slate-700 dark:text-slate-200 outline-none transition cursor-pointer
+                  focus:bg-white dark:focus:bg-[#111C2E] focus:border-[#1C4672]
+                "
+              >
+                <option value="all">All Categories</option>
+                {categoryOptions.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Display Status Filter */}
+            <div className="relative lg:w-36">
+              <select
+                value={displayStatus}
+                onChange={(e) => updateField("displayStatus", e.target.value)}
+                aria-label="Filter by display status"
+                className="
+                  w-full py-2.5 leading-5 rounded-xl border border-slate-200 dark:border-[#243958]
+                  bg-slate-50 dark:bg-[#0B1220] px-3.5 text-sm
+                  text-slate-700 dark:text-slate-200 outline-none transition cursor-pointer
+                  focus:bg-white dark:focus:bg-[#111C2E] focus:border-[#1C4672]
+                "
+              >
+                <option value="all">All Status</option>
+                <option value="visible">Visible</option>
+                <option value="hidden">Hidden</option>
+              </select>
+            </div>
+
+            {/* Variant Filter */}
+            <div className="relative lg:w-44">
+              <select
+                value={variantFilter}
+                onChange={(e) => updateField("variantFilter", e.target.value)}
+                aria-label="Filter by variants"
+                className="
+                  w-full py-2.5 leading-5 rounded-xl border border-slate-200 dark:border-[#243958]
+                  bg-slate-50 dark:bg-[#0B1220] px-3.5 text-sm
+                  text-slate-700 dark:text-slate-200 outline-none transition cursor-pointer
+                  focus:bg-white dark:focus:bg-[#111C2E] focus:border-[#1C4672]
+                "
+              >
+                <option value="all">All Variants</option>
+                <option value="single">Single (1)</option>
+                <option value="multiple">Multiple (2+)</option>
+                <option value="none">No Variants (0)</option>
+              </select>
+            </div>
 
             {/* Reset */}
             <button
               type="button"
-              onClick={handleReset}
+              onClick={onReset}
+              disabled={!hasActiveFilters}
+              title="Reset filters"
+              aria-label="Reset filters"
               className="
-                h-12
-                px-4
-                rounded-xl
-                border border-gray-200
-                bg-white
-                text-gray-600
-                text-sm
-                font-semibold
-                flex
-                items-center
-                justify-center
-                gap-2
-                hover:bg-gray-50
-                hover:text-gray-800
-                transition
+                h-[42px] px-4 shrink-0 rounded-xl border border-slate-200 dark:border-[#243958]
+                bg-white dark:bg-[#18263E] text-slate-600 dark:text-slate-200
+                text-sm font-semibold inline-flex items-center justify-center gap-2
+                hover:bg-slate-50 dark:hover:bg-[#1E304A] hover:text-[#1C4672]
+                transition disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer
               "
             >
-              <RotateCcw size={16} />
-
+              <RotateCcw size={15} />
               <span>Reset</span>
             </button>
-
-            {/* Add Product */}
-            {onAddClick && (
-              <button
-                type="button"
-                onClick={onAddClick}
-                className="
-                  h-12
-                  px-5
-                  rounded-xl
-                  bg-[#1C4672]
-                  text-white
-                  text-sm
-                  font-semibold
-                  flex
-                  items-center
-                  justify-center
-                  gap-2
-                  shadow-sm
-                  hover:bg-[#16395d]
-                  hover:shadow-md
-                  transition
-                "
-              >
-                <Plus size={18} />
-
-                <span>Add Product</span>
-              </button>
-            )}
           </div>
         </div>
       </div>
