@@ -120,15 +120,26 @@ test("Features keep icons dark-colored and Store empty state shows centered No P
   assert.ok(css.includes("@keyframes trusted-marquee"));
 });
 
-test("Redesigned admin Products page includes overview metrics, filters, and all 6 product actions", () => {
+test("Redesigned admin Products page includes overview metrics, filters, 10-per-page pagination, and all 6 product actions", () => {
   const productsPage = readRepoFile("app/admin/products/page.js");
   const filterBar = readRepoFile("app/admin/products/FilterBar.jsx");
   const actionMenu = readRepoFile("app/admin/products/ProductActionMenu.jsx");
   const productForm = readRepoFile("app/admin/products/ProductForm.jsx");
+  const productTable = readRepoFile("app/admin/products/ProductTable.jsx");
 
-  for (const label of ["Total Products", "Visible Products", "Total Variants", "Add Product"]) {
-    assert.ok(productsPage.includes(label), `Missing overview/header element: ${label}`);
+  for (const label of [
+    "Total Products",
+    "Visible Products",
+    "Total Variants",
+    "Add Product",
+    "PAGE_SIZE = 10",
+    "Product pagination",
+    "Prev",
+    "Next",
+  ]) {
+    assert.ok(productsPage.includes(label), `Missing overview/header/pagination element: ${label}`);
   }
+  assert.ok(!productTable.includes("Product Inventory"), "Top Product Inventory header section should be removed");
   assert.ok(productsPage.includes("handleManageVariants"));
   assert.ok(productsPage.includes("handleDuplicateProduct"));
 
@@ -150,4 +161,21 @@ test("Redesigned admin Products page includes overview metrics, filters, and all
 
   assert.ok(productForm.includes('mode === "duplicate"'));
   assert.ok(productForm.includes('initialSection === "variants"'));
+});
+
+test("Storefront ProductImage renders uniform #015385 Liquido branded framing for all storefront product cards", () => {
+  const productImage = readRepoFile("app/liquidostores/components/ProductImage.jsx");
+  const mainPage = readRepoFile("app/liquidostores/MainPage.jsx");
+  const cart = readRepoFile("app/liquidostores/Cart.jsx");
+  const checkout = readRepoFile("app/checkout/CheckoutPage.jsx");
+
+  assert.ok(productImage.includes('const LIQUIDO_CARD_BG = "#015385"'));
+  assert.ok(productImage.includes("getStickerShadow"));
+  assert.ok(productImage.includes('src="/logo.png"'));
+  assert.ok(productImage.includes("brandedFrame"));
+
+  assert.ok(mainPage.includes("brandedFrame"));
+  assert.ok(mainPage.includes("bg-[#015385]"));
+  assert.ok(cart.includes("brandedFrame"));
+  assert.ok(checkout.includes("brandedFrame"));
 });

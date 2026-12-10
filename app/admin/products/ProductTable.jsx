@@ -1,12 +1,11 @@
 "use client";
 
 import ProductRow from "./ProductRow";
-import { Package, Search } from "lucide-react";
+import { Search } from "lucide-react";
 
 export default function ProductTable({
   loading,
   products,
-  totalCount,
   onVisibilityChange,
   onView,
   onEdit,
@@ -14,39 +13,14 @@ export default function ProductTable({
   onDuplicate,
   onDelete,
 }) {
-  const displayTotal = typeof totalCount === "number" ? totalCount : products.length;
-
   return (
     <div className="hidden md:block mt-5 bg-white dark:bg-[#111C2E] rounded-2xl border border-slate-200/80 dark:border-[#1E304A] shadow-sm transition-colors">
-      {/* Table Header */}
-      <div className="px-6 py-4 border-b border-slate-100 dark:border-[#1E304A] flex items-center justify-between rounded-t-2xl">
-        <div>
-          <h2 className="text-sm font-bold text-[#1C4672] dark:text-white">
-            Product Inventory
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Manage product details, categories, variants, and store visibility.
-          </p>
-        </div>
-
-        {!loading && (
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F0F6FC] dark:bg-[#18263E] border border-[#1C4672]/10 dark:border-[#243958]">
-            <Package size={14} className="text-[#1C4672] dark:text-[#8FC0F4]" />
-            <span className="text-xs font-semibold text-[#1C4672] dark:text-white">
-              {products.length === displayTotal
-                ? `${products.length} ${products.length === 1 ? "Product" : "Products"}`
-                : `Showing ${products.length} of ${displayTotal}`}
-            </span>
-          </div>
-        )}
-      </div>
-
       {/* Responsive Table */}
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto rounded-t-2xl">
         <table className="w-full min-w-[900px]">
           <thead>
             <tr className="bg-slate-50/90 dark:bg-[#18263E] border-b border-slate-200/80 dark:border-[#1E304A]">
-              <th className="px-6 py-3.5 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300">
+              <th className="px-6 py-3.5 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300 rounded-tl-2xl">
                 Product
               </th>
               <th className="px-5 py-3.5 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300">
@@ -61,7 +35,7 @@ export default function ProductTable({
               <th className="px-5 py-3.5 text-center text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300">
                 Display
               </th>
-              <th className="px-6 py-3.5 text-right text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300">
+              <th className="px-6 py-3.5 text-right text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300 rounded-tr-2xl">
                 Actions
               </th>
             </tr>

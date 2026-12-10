@@ -1,7 +1,14 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { Plus, Package, Eye, Layers } from "lucide-react";
+import {
+  Plus,
+  Package,
+  Eye,
+  Layers,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 import { Quicksand } from "next/font/google";
 import toast, { Toaster } from "react-hot-toast";
 import { getLowStockAlerts } from "@/lib/notifications";
@@ -20,6 +27,8 @@ const quick = Quicksand({
   weight: ["700"],
 });
 
+const PAGE_SIZE = 10;
+
 const DEFAULT_FILTERS = {
   searchTerm: "",
   categoryId: "all",
@@ -37,6 +46,7 @@ function ProductsContent() {
   const [products, setProducts] = useState([]);
   const [categoriesList, setCategoriesList] = useState([]);
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  const [currentPage, setCurrentPage] = useState(1);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [showDetails, setShowDetails] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -164,6 +174,31 @@ function ProductsContent() {
       return true;
     });
   }, [products, filters]);
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredProducts.length / PAGE_SIZE)
+  );
+  const safePage = Math.min(currentPage, totalPages);
+
+  const paginatedProducts = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return filteredProducts.slice(start, start + PAGE_SIZE);
+  }, [filteredProducts, safePage]);
+
+  const startItem =
+    filteredProducts.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1;
+  const endItem = Math.min(safePage * PAGE_SIZE, filteredProducts.length);
+
+  const handleFilterChange = (nextFilters) => {
+    setFilters(nextFilters);
+    setCurrentPage(1);
+  };
+
+  const handleResetFilters = () => {
+    setFilters(DEFAULT_FILTERS);
+    setCurrentPage(1);
+  };
 
   // Actions
   const handleAddProduct = () => {
@@ -374,14 +409,14 @@ function ProductsContent() {
         <FilterBar
           filters={filters}
           categoryOptions={categoryOptions}
-          onFilterChange={setFilters}
-          onReset={() => setFilters(DEFAULT_FILTERS)}
+          onFilterChange={handleFilterChange}
+          onReset={handleResetFilters}
         />
 
         {/* Mobile Card View */}
         <ProductMobileCard
           loading={loading}
-          products={filteredProducts}
+          products={paginatedProducts}
           onView={handleViewProduct}
           onEdit={canEdit ? handleEditProduct : undefined}
           onManageVariants={canEdit ? handleManageVariants : undefined}
@@ -393,8 +428,7 @@ function ProductsContent() {
         {/* Desktop Table View */}
         <ProductTable
           loading={loading}
-          products={filteredProducts}
-          totalCount={products.length}
+          products={paginatedProducts}
           onView={handleViewProduct}
           onEdit={canEdit ? handleEditProduct : undefined}
           onManageVariants={canEdit ? handleManageVariants : undefined}
@@ -402,6 +436,91 @@ function ProductsContent() {
           onDelete={canDelete ? setDeleteProduct : undefined}
           onVisibilityChange={canManageVisibility ? handleVisibilityChange : undefined}
         />
+
+        {/* Pagination Bar */}
+        {!loading && filteredProducts.length > 0 && (
+          <nav
+            aria-label="Product pagination"
+            className="mt-5 bg-white dark:bg-[#111C2E] border border-slate-200/80 dark:border-[#1E304A] rounded-2xl shadow-sm px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 transition-colors"
+          >
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              Showing{" "}
+              <span className="font-semibold text-slate-800 dark:text-white">
+                {startItem}–{endItem}
+              </span>{" "}
+              of{" "}
+              <span className="font-semibold text-slate-800 dark:text-white">
+                {filteredProducts.length}
+              </span>{" "}
+              {filteredProducts.length === 1 ? "product" : "products"}
+            </p>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setCurrentPage(Math.max(1, safePage - 1))}
+                disabled={safePage <= 1}
+                className="h-9 px-3.5 rounded-xl border border-slate-200 dark:border-[#243958] bg-white dark:bg-[#18263E] text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 hover:bg-slate-50 dark:hover:bg-[#1E304A] hover:text-[#1C4672] transition disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <ChevronLeft size={16} />
+                <span>Prev</span>
+              </button>
+
+              <div className="flex items-center gap-1">
+                {Array.from({ length: totalPages }, (_, idx) => idx + 1)
+                  .filter(
+                    (pageNum) =>
+                      pageNum === 1 ||
+                      pageNum === totalPages ||
+                      Math.abs(pageNum - safePage) <= 1
+                  )
+                  .reduce((acc, pageNum, idx, arr) => {
+                    if (idx > 0 && pageNum - arr[idx - 1] > 1) {
+                      acc.push(`ellipsis-${pageNum}`);
+                    }
+                    acc.push(pageNum);
+                    return acc;
+                  }, [])
+                  .map((entry) =>
+                    typeof entry === "string" ? (
+                      <span
+                        key={entry}
+                        className="px-2 text-xs text-slate-400"
+                      >
+                        ...
+                      </span>
+                    ) : (
+                      <button
+                        key={entry}
+                        type="button"
+                        onClick={() => setCurrentPage(entry)}
+                        aria-current={entry === safePage ? "page" : undefined}
+                        className={`min-w-[36px] h-9 px-2.5 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer ${
+                          entry === safePage
+                            ? "bg-[#1C4672] text-white shadow-xs"
+                            : "border border-slate-200/80 dark:border-[#243958] bg-white dark:bg-[#18263E] text-slate-600 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1E304A]"
+                        }`}
+                      >
+                        {entry}
+                      </button>
+                    )
+                  )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setCurrentPage(Math.min(totalPages, safePage + 1))
+                }
+                disabled={safePage >= totalPages}
+                className="h-9 px-3.5 rounded-xl border border-slate-200 dark:border-[#243958] bg-white dark:bg-[#18263E] text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 hover:bg-slate-50 dark:hover:bg-[#1E304A] hover:text-[#1C4672] transition disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <span>Next</span>
+                <ChevronRight size={16} />
+              </button>
+            </div>
+          </nav>
+        )}
       </div>
 
       {/* Modals & Drawers */}

@@ -102,13 +102,15 @@ export default function Cart() {
                       transition={{ duration: 0.2 }}
                       className="flex justify-between items-center border-b py-3"
                     >
-                        <div>
+                        <div className="w-20 h-20 rounded-xl overflow-hidden bg-[#015385] shrink-0">
                           <ProductImage
                             image={item.image}
                             alt={item.name}
                             width={80}
                             height={80}
-                            className="w-20 h-20 object-contain"
+                            brandedFrame
+                            compactFrame
+                            className="w-full h-full object-contain"
                           />
                         </div>
 

@@ -188,14 +188,15 @@ if (!shopReady || loadingProducts) {
             className="bg-white rounded-lg overflow-hidden shadow-sm w-full max-w-[300px] sm:max-w-none mx-auto"
           >
 
-            <div className="w-full h-[220px] flex items-center justify-center">
+            <div className="w-full aspect-square bg-[#015385] flex items-center justify-center overflow-hidden">
 
               <ProductImage
                 image={product.image}
                 alt={product.name}
-                width={200}
-                height={200}
-                className="object-contain h-full w-auto"
+                width={320}
+                height={320}
+                brandedFrame
+                className="object-contain h-full w-full"
               />
 
             </div>
@@ -283,15 +284,16 @@ if (!shopReady || loadingProducts) {
 
             <div
               ref={modalImageRef}
-              className="w-full h-44 flex justify-center items-center"
+              className="w-full max-w-[260px] mx-auto aspect-square rounded-2xl overflow-hidden bg-[#015385] flex justify-center items-center"
             >
 
               <ProductImage
                 image={selectedProduct.image}
                 alt={selectedProduct.name}
-                width={220}
-                height={180}
-                className="object-contain h-full w-auto"
+                width={260}
+                height={260}
+                brandedFrame
+                className="object-contain h-full w-full"
               />
 
             </div>

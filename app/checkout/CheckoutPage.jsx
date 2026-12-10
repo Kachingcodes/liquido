@@ -919,14 +919,16 @@ return (
 
                         {/* Product Image */}
 
-                        <div className="w-20 h-20 rounded-2xl overflow-hidden bg-gray-100 flex-shrink-0">
+                        <div className="w-20 h-20 rounded-2xl overflow-hidden bg-[#015385] flex-shrink-0">
 
                           <ProductImage
                               image={item.image}
                               alt={item.name || item.adTitle}
                               width={100}
                               height={100}
-                              className="w-24 h-24 object-contain"
+                              brandedFrame
+                              compactFrame
+                              className="w-full h-full object-contain"
                           />
 
                         </div>
