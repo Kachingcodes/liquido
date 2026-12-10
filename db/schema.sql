@@ -287,3 +287,7 @@ CREATE INDEX IF NOT EXISTS idx_admin_audit_logs_module_key
   ON admin_audit_logs(module_key);
 CREATE INDEX IF NOT EXISTS idx_admin_audit_logs_actor_user_id
   ON admin_audit_logs(actor_user_id);
+
+-- Additive store_orders fulfillment status extension
+ALTER TABLE store_orders
+  ADD COLUMN IF NOT EXISTS order_status TEXT;

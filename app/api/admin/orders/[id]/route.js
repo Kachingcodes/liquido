@@ -39,10 +39,23 @@ async function lockVariantForOrderItem(client, item) {
   return null;
 }
 
+const ALLOWED_ORDER_STATUSES = ["processing", "completed", "cancelled"];
+
 export async function PATCH(request, { params }) {
   const body = await request.json();
   const isPaymentChange = typeof body?.paymentStatus === "boolean";
   const isClientEdit = typeof body?.clientName === "string";
+  const isOrderStatusChange = body?.orderStatus !== undefined;
+
+  if (isOrderStatusChange) {
+    const normalized = String(body.orderStatus || "").trim().toLowerCase();
+    if (!ALLOWED_ORDER_STATUSES.includes(normalized)) {
+      return jsonError(
+        "Order status must be processing, completed, or cancelled.",
+        400
+      );
+    }
+  }
 
   const { adminContext, errorResponse } = await requirePermission(
     "orders",
@@ -50,7 +63,7 @@ export async function PATCH(request, { params }) {
   );
   if (errorResponse) return errorResponse;
 
-  if (isPaymentChange && isClientEdit) {
+  if (isPaymentChange && (isClientEdit || isOrderStatusChange)) {
     const editCheck = await requirePermission("orders", "edit");
     if (editCheck.errorResponse) return editCheck.errorResponse;
   }
@@ -71,9 +84,14 @@ export async function PATCH(request, { params }) {
       let nextClientName = current.client_name;
       let nextPaymentStatus = Boolean(current.payment_status);
       let nextInventoryUpdated = Boolean(current.inventory_updated);
+      let nextOrderStatus = current.order_status ?? null;
 
       if (typeof body?.clientName === "string") {
         nextClientName = body.clientName;
+      }
+
+      if (isOrderStatusChange) {
+        nextOrderStatus = String(body.orderStatus).trim().toLowerCase();
       }
 
       if (typeof body?.paymentStatus === "boolean") {
@@ -121,10 +139,11 @@ export async function PATCH(request, { params }) {
         `UPDATE store_orders
          SET client_name = $2,
              payment_status = $3,
-             inventory_updated = $4
+             inventory_updated = $4,
+             order_status = $5
          WHERE id = $1
          RETURNING *`,
-        [id, nextClientName, nextPaymentStatus, nextInventoryUpdated]
+        [id, nextClientName, nextPaymentStatus, nextInventoryUpdated, nextOrderStatus]
       );
 
       const finalItems = await client.query(
@@ -142,10 +161,12 @@ export async function PATCH(request, { params }) {
         previousValue: {
           clientName: current.client_name,
           paymentStatus: Boolean(current.payment_status),
+          orderStatus: current.order_status ?? (current.payment_status ? "completed" : "processing"),
         },
         newValue: {
           clientName: nextClientName,
           paymentStatus: nextPaymentStatus,
+          orderStatus: nextOrderStatus ?? (nextPaymentStatus ? "completed" : "processing"),
         },
       });
 

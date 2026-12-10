@@ -1,27 +1,24 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-
 import {
   Search,
-  X,
-  MoreVertical,
   Package,
   CreditCard,
   ShoppingBag,
   MapPin,
-  CalendarDays,
-  Truck,
-  User,
-  Trash2,
   CheckCircle2,
   Circle,
   ChevronRight,
+  ChevronLeft,
+  RotateCcw,
+  Clock,
+  XCircle,
 } from "lucide-react";
-
-import { motion, AnimatePresence } from "framer-motion";
 import { Quicksand } from "next/font/google";
 import DeleteOrderModal from "./DeleteOrderModal";
+import OrderDetailsDrawer from "./OrderDetailsDrawer";
+import OrderActionMenu from "./OrderActionMenu";
 import toast, { Toaster } from "react-hot-toast";
 import { RequirePagePermission } from "../components/AccessGuard";
 import { useAdminAuth } from "../context/AdminAuthContext";
@@ -31,23 +28,17 @@ const quick = Quicksand({
   weight: ["600", "700"],
 });
 
-/* =========================================================
-   HELPERS
-========================================================= */
+const PAGE_SIZE = 10;
 
 const formatDate = (value) => {
   if (!value) return "Unknown date";
-
   if (value?.seconds) {
     return new Date(value.seconds * 1000).toLocaleString();
   }
-
   const date = new Date(value);
-
   if (Number.isNaN(date.getTime())) {
     return "Unknown date";
   }
-
   return date.toLocaleString();
 };
 
@@ -55,9 +46,32 @@ const formatMoney = (value) => {
   return `₦${Number(value || 0).toLocaleString()}`;
 };
 
-/* =========================================================
-   PAGE
-========================================================= */
+function getOrderTimestamp(order) {
+  if (order?.date?.seconds) return order.date.seconds * 1000;
+  const ms = new Date(order?.date || 0).getTime();
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
+const ORDER_STATUS_PILL = {
+  processing: {
+    label: "Processing",
+    className:
+      "bg-[#F0F6FC] dark:bg-[#18263E] text-[#1C4672] dark:text-[#8FC0F4] border-[#1C4672]/15 dark:border-[#243958]",
+    icon: Clock,
+  },
+  completed: {
+    label: "Completed",
+    className:
+      "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200/70 dark:border-emerald-400/20",
+    icon: CheckCircle2,
+  },
+  cancelled: {
+    label: "Cancelled",
+    className:
+      "bg-slate-100 dark:bg-slate-700/40 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-600/40",
+    icon: XCircle,
+  },
+};
 
 function AdminOrdersContent() {
   const { can } = useAdminAuth();
@@ -65,39 +79,23 @@ function AdminOrdersContent() {
   const canApproveOrder = can("orders", "approve");
   const canDeleteOrder = can("orders", "delete");
 
-  /* =======================================================
-     DATA
-  ======================================================= */
-
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  /* =======================================================
-     FILTERS / SEARCH
-  ======================================================= */
-
+  // Navigation, search & filters
+  const [activeTab, setActiveTab] = useState("all");
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("all");
+  const [paymentFilter, setPaymentFilter] = useState("all");
+  const [dateFilter, setDateFilter] = useState("all");
   const [sortOrder, setSortOrder] = useState("desc");
+  const [currentPage, setCurrentPage] = useState(1);
 
-  /* =======================================================
-     DRAWER
-  ======================================================= */
-
+  // Drawer & Delete modal
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
-
-  /* =======================================================
-     DELETE
-  ======================================================= */
-
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [orderToDelete, setOrderToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
-
-  /* =======================================================
-     LOAD ORDERS & POLLING
-  ======================================================= */
 
   const fetchOrders = useCallback(async () => {
     try {
@@ -121,35 +119,24 @@ function AdminOrdersContent() {
     return () => clearInterval(timer);
   }, [fetchOrders]);
 
-  /* =======================================================
-     LOCAL UPDATE
-  ======================================================= */
-
-  const updateLocalOrderField = (
-    firestoreId,
-    field,
-    value
-  ) => {
+  const updateLocalOrderField = (firestoreId, field, value) => {
     setOrders((prev) =>
       prev.map((order) =>
-        order.firestoreId === firestoreId
-          ? {
-              ...order,
-              [field]: value,
-            }
-          : order
+        order.firestoreId === firestoreId ? { ...order, [field]: value } : order
       )
     );
   };
 
-  /* =======================================================
-     CLIENT NAME
-  ======================================================= */
+  const handleClientNameChange = (firestoreId, value) => {
+    if (!canEditOrder) return;
+    updateLocalOrderField(firestoreId, "clientName", value);
+    setSelectedOrder((prev) =>
+      prev?.firestoreId === firestoreId ? { ...prev, clientName: value } : prev
+    );
+  };
 
-  const handleClientNameBlur = async (
-    firestoreId,
-    value
-  ) => {
+  const handleClientNameBlur = async (firestoreId, value) => {
+    if (!canEditOrder) return;
     try {
       const res = await fetch(`/api/admin/orders/${firestoreId}`, {
         method: "PATCH",
@@ -166,29 +153,17 @@ function AdminOrdersContent() {
       toast.success("Customer name updated.");
     } catch (error) {
       console.error(error);
-      toast.error("Failed to update customer name.");
+      toast.error(error.message || "Failed to update customer name.");
     }
   };
 
-  /* =======================================================
-     PAYMENT STATUS
-  ======================================================= */
-
-  const handlePaymentStatusChange = async (
-    firestoreId,
-    isPaid
-  ) => {
-    const order = orders.find(
-      (item) => item.firestoreId === firestoreId
-    );
-
+  const handlePaymentStatusChange = async (firestoreId, isPaid) => {
+    const order = orders.find((item) => item.firestoreId === firestoreId);
     if (!order) return;
 
-    const previousPaymentStatus =
-      order.paymentStatus === true;
-
-    const previousInventoryUpdated =
-      order.inventoryUpdated === true;
+    const previousPaymentStatus = order.paymentStatus === true;
+    const previousInventoryUpdated = order.inventoryUpdated === true;
+    const previousOrderStatus = order.orderStatus;
 
     try {
       const res = await fetch(`/api/admin/orders/${firestoreId}`, {
@@ -202,18 +177,23 @@ function AdminOrdersContent() {
         throw new Error(payload.error || "Failed to update payment status.");
       }
 
+      const updated = payload.order || {};
       const nextInventoryUpdated =
-        payload.order?.inventoryUpdated ?? (isPaid || previousInventoryUpdated);
+        updated.inventoryUpdated ?? (isPaid || previousInventoryUpdated);
+      const nextOrderStatus =
+        updated.orderStatus || (isPaid ? "completed" : "processing");
 
-      updateLocalOrderField(
-        firestoreId,
-        "paymentStatus",
-        isPaid
-      );
-      updateLocalOrderField(
-        firestoreId,
-        "inventoryUpdated",
-        nextInventoryUpdated
+      setOrders((prev) =>
+        prev.map((item) =>
+          item.firestoreId === firestoreId
+            ? {
+                ...item,
+                paymentStatus: isPaid,
+                inventoryUpdated: nextInventoryUpdated,
+                orderStatus: nextOrderStatus,
+              }
+            : item
+        )
       );
 
       if (selectedOrder?.firestoreId === firestoreId) {
@@ -223,33 +203,29 @@ function AdminOrdersContent() {
                 ...prev,
                 paymentStatus: isPaid,
                 inventoryUpdated: nextInventoryUpdated,
+                orderStatus: nextOrderStatus,
               }
             : prev
         );
       }
 
       toast.success(
-        isPaid
-          ? "Order marked as paid."
-          : "Order marked as unpaid."
+        isPaid ? "Order marked as paid." : "Order marked as unpaid."
       );
     } catch (error) {
       console.error(error);
-
-      /*
-       * Restore the previous state if something fails.
-       */
-      updateLocalOrderField(
-        firestoreId,
-        "paymentStatus",
-        previousPaymentStatus
+      setOrders((prev) =>
+        prev.map((item) =>
+          item.firestoreId === firestoreId
+            ? {
+                ...item,
+                paymentStatus: previousPaymentStatus,
+                inventoryUpdated: previousInventoryUpdated,
+                orderStatus: previousOrderStatus,
+              }
+            : item
+        )
       );
-      updateLocalOrderField(
-        firestoreId,
-        "inventoryUpdated",
-        previousInventoryUpdated
-      );
-
       if (selectedOrder?.firestoreId === firestoreId) {
         setSelectedOrder((prev) =>
           prev
@@ -257,32 +233,58 @@ function AdminOrdersContent() {
                 ...prev,
                 paymentStatus: previousPaymentStatus,
                 inventoryUpdated: previousInventoryUpdated,
+                orderStatus: previousOrderStatus,
               }
             : prev
         );
       }
-
-      toast.error(
-        error.message || "Failed to update payment status."
-      );
+      toast.error(error.message || "Failed to update payment status.");
     }
   };
 
-  /* =======================================================
-     DELETE ORDER
-  ======================================================= */
+  const handleOrderStatusChange = async (firestoreId, nextStatus) => {
+    const order = orders.find((item) => item.firestoreId === firestoreId);
+    if (!order) return;
+
+    const previousStatus = order.orderStatus;
+
+    try {
+      const res = await fetch(`/api/admin/orders/${firestoreId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderStatus: nextStatus }),
+      });
+
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(payload.error || "Failed to update order status.");
+      }
+
+      const resolvedStatus = payload.order?.orderStatus || nextStatus;
+      updateLocalOrderField(firestoreId, "orderStatus", resolvedStatus);
+
+      if (selectedOrder?.firestoreId === firestoreId) {
+        setSelectedOrder((prev) =>
+          prev ? { ...prev, orderStatus: resolvedStatus } : prev
+        );
+      }
+
+      toast.success(`Order status updated to ${resolvedStatus}.`);
+    } catch (error) {
+      console.error(error);
+      updateLocalOrderField(firestoreId, "orderStatus", previousStatus);
+      toast.error(error.message || "Failed to update order status.");
+    }
+  };
 
   const handleDeleteOrder = async () => {
     if (!orderToDelete) return;
 
     try {
       setDeleting(true);
-
       const res = await fetch(
         `/api/admin/orders/${orderToDelete.firestoreId}`,
-        {
-          method: "DELETE",
-        }
+        { method: "DELETE" }
       );
 
       if (!res.ok) {
@@ -295,155 +297,212 @@ function AdminOrdersContent() {
       );
 
       toast.success("Order deleted successfully.");
-
       setDeleteModalOpen(false);
       setOrderToDelete(null);
       setSelectedOrder(null);
       setDrawerOpen(false);
     } catch (error) {
       console.error(error);
-      toast.error("Failed to delete order.");
+      toast.error(error.message || "Failed to delete order.");
     } finally {
       setDeleting(false);
     }
   };
-
-  /* =======================================================
-     OPEN ORDER
-  ======================================================= */
 
   const openOrder = (order) => {
     setSelectedOrder(order);
     setDrawerOpen(true);
   };
 
-  /* =======================================================
-     SEARCH + FILTER + SORT
-  ======================================================= */
+  // Dynamic summary metrics & tab counts
+  const summary = useMemo(() => {
+    const totalOrders = orders.length;
+    const paidOrders = orders.filter((o) => o.paymentStatus === true).length;
+    const unpaidOrders = totalOrders - paidOrders;
+    const totalRevenue = orders
+      .filter((o) => o.paymentStatus === true)
+      .reduce((sum, o) => sum + Number(o.total || 0), 0);
 
+    const processingCount = orders.filter(
+      (o) =>
+        (o.orderStatus || (o.paymentStatus ? "completed" : "processing")) ===
+        "processing"
+    ).length;
+    const completedCount = orders.filter(
+      (o) =>
+        (o.orderStatus || (o.paymentStatus ? "completed" : "processing")) ===
+        "completed"
+    ).length;
+    const cancelledCount = orders.filter(
+      (o) => o.orderStatus === "cancelled"
+    ).length;
+
+    return {
+      totalOrders,
+      paidOrders,
+      unpaidOrders,
+      totalRevenue,
+      tabCounts: {
+        all: totalOrders,
+        paid: paidOrders,
+        unpaid: unpaidOrders,
+        processing: processingCount,
+        completed: completedCount,
+        cancelled: cancelledCount,
+      },
+    };
+  }, [orders]);
+
+  const statusTabs = useMemo(
+    () => [
+      { id: "all", label: "All Orders", count: summary.tabCounts.all },
+      { id: "paid", label: "Paid", count: summary.tabCounts.paid },
+      { id: "unpaid", label: "Unpaid", count: summary.tabCounts.unpaid },
+      {
+        id: "processing",
+        label: "Processing",
+        count: summary.tabCounts.processing,
+      },
+      {
+        id: "completed",
+        label: "Completed",
+        count: summary.tabCounts.completed,
+      },
+      {
+        id: "cancelled",
+        label: "Cancelled",
+        count: summary.tabCounts.cancelled,
+      },
+    ],
+    [summary.tabCounts]
+  );
+
+  // Search + tab + payment + date + sort pipeline
   const processedOrders = useMemo(() => {
-    const searchQuery = search
-      .trim()
-      .toLowerCase();
+    const searchQuery = search.trim().toLowerCase();
+    const now = new Date();
+    const startOfToday = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate()
+    ).getTime();
 
-    let filtered = [...orders];
+    const filtered = orders.filter((order) => {
+      const isPaid = order.paymentStatus === true;
+      const derivedStatus =
+        order.orderStatus || (isPaid ? "completed" : "processing");
 
-    /*
-     * Payment filter
-     */
-    if (filter === "paid") {
-      filtered = filtered.filter(
-        (order) => order.paymentStatus === true
-      );
-    }
+      // Status tab filter
+      if (activeTab === "paid" && !isPaid) return false;
+      if (activeTab === "unpaid" && isPaid) return false;
+      if (
+        ["processing", "completed", "cancelled"].includes(activeTab) &&
+        derivedStatus !== activeTab
+      ) {
+        return false;
+      }
 
-    if (filter === "unpaid") {
-      filtered = filtered.filter(
-        (order) => order.paymentStatus !== true
-      );
-    }
+      // Secondary payment dropdown filter
+      if (paymentFilter === "paid" && !isPaid) return false;
+      if (paymentFilter === "unpaid" && isPaid) return false;
 
-    /*
-     * Search
-     */
-    if (searchQuery) {
-      filtered = filtered.filter((order) => {
-        const orderId = (
-          order.id ||
-          order.firestoreId ||
-          ""
-        )
-          .toString()
-          .toLowerCase();
+      // Date preset filter
+      if (dateFilter !== "all") {
+        const ts = getOrderTimestamp(order);
+        if (!ts) return false;
+        if (dateFilter === "today" && ts < startOfToday) return false;
+        if (
+          dateFilter === "7d" &&
+          ts < now.getTime() - 7 * 24 * 60 * 60 * 1000
+        ) {
+          return false;
+        }
+        if (
+          dateFilter === "30d" &&
+          ts < now.getTime() - 30 * 24 * 60 * 60 * 1000
+        ) {
+          return false;
+        }
+      }
 
-        const customer = (
-          order.clientName ||
-          ""
-        ).toLowerCase();
+      // Search across customer, order ID, location, payment status, or product name
+      if (searchQuery) {
+        const orderId = String(order.id || order.firestoreId || "").toLowerCase();
+        const customer = String(order.clientName || "").toLowerCase();
+        const location = String(order.location || "").toLowerCase();
+        const payment = isPaid ? "paid" : "unpaid";
+        const items = Array.isArray(order.items)
+          ? order.items
+              .map((item) => item.name || "")
+              .join(" ")
+              .toLowerCase()
+          : "";
 
-        const location = (
-          order.location ||
-          ""
-        ).toLowerCase();
+        if (
+          !orderId.includes(searchQuery) &&
+          !customer.includes(searchQuery) &&
+          !location.includes(searchQuery) &&
+          !payment.includes(searchQuery) &&
+          !items.includes(searchQuery)
+        ) {
+          return false;
+        }
+      }
 
-        const payment = (
-          order.paymentStatus === true
-            ? "paid"
-            : "unpaid"
-        ).toLowerCase();
+      return true;
+    });
 
-        const items =
-          Array.isArray(order.items)
-            ? order.items
-                .map((item) => item.name || "")
-                .join(" ")
-                .toLowerCase()
-            : "";
-
-        return (
-          orderId.includes(searchQuery) ||
-          customer.includes(searchQuery) ||
-          location.includes(searchQuery) ||
-          payment.includes(searchQuery) ||
-          items.includes(searchQuery)
-        );
-      });
-    }
-
-    /*
-     * Sort
-     */
     filtered.sort((a, b) => {
-      const dateA = a.date?.seconds
-        ? a.date.seconds * 1000
-        : new Date(a.date || 0).getTime();
-
-      const dateB = b.date?.seconds
-        ? b.date.seconds * 1000
-        : new Date(b.date || 0).getTime();
-
-      return sortOrder === "desc"
-        ? dateB - dateA
-        : dateA - dateB;
+      if (sortOrder === "total_desc") {
+        return Number(b.total || 0) - Number(a.total || 0);
+      }
+      if (sortOrder === "total_asc") {
+        return Number(a.total || 0) - Number(b.total || 0);
+      }
+      const dateA = getOrderTimestamp(a);
+      const dateB = getOrderTimestamp(b);
+      return sortOrder === "desc" ? dateB - dateA : dateA - dateB;
     });
 
     return filtered;
-  }, [orders, search, filter, sortOrder]);
+  }, [orders, activeTab, paymentFilter, dateFilter, search, sortOrder]);
 
-  /* =======================================================
-     SUMMARY
-  ======================================================= */
+  const totalPages = Math.max(
+    1,
+    Math.ceil(processedOrders.length / PAGE_SIZE)
+  );
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedOrders = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return processedOrders.slice(start, start + PAGE_SIZE);
+  }, [processedOrders, safePage]);
 
-  const totalOrders = orders.length;
+  const startItem =
+    processedOrders.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1;
+  const endItem = Math.min(safePage * PAGE_SIZE, processedOrders.length);
 
-  const paidOrders = orders.filter(
-    (order) => order.paymentStatus === true
-  ).length;
+  const hasActiveFilters =
+    activeTab !== "all" ||
+    Boolean(search.trim()) ||
+    paymentFilter !== "all" ||
+    dateFilter !== "all" ||
+    sortOrder !== "desc";
 
-  const unpaidOrders =
-    totalOrders - paidOrders;
-
-  const totalRevenue = orders
-    .filter(
-      (order) => order.paymentStatus === true
-    )
-    .reduce(
-      (sum, order) =>
-        sum + Number(order.total || 0),
-      0
-    );
-
-  /* =======================================================
-     LOADING
-  ======================================================= */
+  const handleResetFilters = () => {
+    setActiveTab("all");
+    setSearch("");
+    setPaymentFilter("all");
+    setDateFilter("all");
+    setSortOrder("desc");
+    setCurrentPage(1);
+  };
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen bg-slate-50/70 dark:bg-[#0B1220] flex items-center justify-center">
         <div className="text-center">
-          <div className="w-10 h-10 border-4 border-gray-200 border-t-[#1C4672] rounded-full animate-spin mx-auto mb-4" />
-
-          <p className="text-gray-500 text-sm">
+          <div className="w-10 h-10 border-4 border-slate-200 border-t-[#1C4672] rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-slate-500 dark:text-slate-400 text-sm font-medium">
             Loading orders...
           </p>
         </div>
@@ -451,1112 +510,612 @@ function AdminOrdersContent() {
     );
   }
 
-  /* =======================================================
-     UI
-  ======================================================= */
-
   return (
-    <div className="min-h-screen bg-gray-50">
-      <Toaster
-        position="top-right"
-        reverseOrder={false}
-      />
+    <div className="min-h-screen bg-slate-50/70 dark:bg-[#0B1220] transition-colors">
+      <Toaster position="top-right" reverseOrder={false} />
 
-      {/* ===================================================
-          HEADER
-      =================================================== */}
-
-      <div className="bg-white border-b">
-        <div className="max-w-7xl mx-auto px-4 md:px-6 py-6">
+      {/* Page Header & 4 Summary Cards */}
+      <div className="bg-white dark:bg-[#111C2E] border-b border-slate-200/80 dark:border-[#1E304A] transition-colors">
+        <div className="max-w-7xl mx-auto px-4 md:px-6 py-6 md:py-7">
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-
             <div>
-              <p className="text-xs uppercase tracking-[0.18em] font-bold text-[#4C86C4] mb-2">
-                Store Management
-              </p>
+              <nav
+                aria-label="Breadcrumb"
+                className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-[#4C86C4] dark:text-[#8FC0F4] mb-2"
+              >
+                <span>Store Management</span>
+                <ChevronRight size={13} aria-hidden="true" />
+                <span className="text-[#1C4672] dark:text-white">Orders</span>
+              </nav>
 
               <h1
-                className={`${quick.className} text-2xl md:text-3xl font-bold text-[#1C4672]`}
+                className={`${quick.className} text-2xl md:text-3xl font-bold text-[#1C4672] dark:text-white tracking-tight`}
               >
                 Orders
               </h1>
 
-              <p className="text-gray-500 text-sm md:text-base mt-1">
-                View, manage and track customer orders.
+              <p className="text-slate-500 dark:text-slate-400 text-sm md:text-base mt-1">
+                View, manage, and track storefront customer orders and payments.
               </p>
             </div>
 
-            {/* SUMMARY CARDS */}
-
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 w-full lg:w-auto">
-
-              <div className="bg-gray-50 border rounded-2xl px-4 py-3 min-w-[120px]">
-                <div className="flex items-center gap-2 text-gray-400">
-                  <ShoppingBag size={15} />
-
-                  <span className="text-[11px] uppercase font-semibold">
-                    Orders
+            {/* Four Compact Summary Cards */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 w-full lg:w-auto">
+              {/* Total Orders */}
+              <div className="bg-slate-50/90 dark:bg-[#18263E] border border-slate-200/80 dark:border-[#243958] rounded-2xl px-4 py-3.5 min-w-[135px]">
+                <div className="flex items-center justify-between gap-2 text-slate-500 dark:text-slate-400">
+                  <span className="text-[11px] uppercase font-bold tracking-wider">
+                    Total Orders
                   </span>
+                  <ShoppingBag size={15} className="text-[#1C4672] dark:text-[#8FC0F4]" />
                 </div>
-
-                <p className="text-xl font-bold text-[#1C4672] mt-1">
-                  {totalOrders}
+                <p className="text-xl sm:text-2xl font-bold text-[#1C4672] dark:text-white mt-1.5 tabular-nums">
+                  {summary.totalOrders}
                 </p>
               </div>
 
-              <div className="bg-green-50 border border-green-100 rounded-2xl px-4 py-3 min-w-[120px]">
-                <div className="flex items-center gap-2 text-green-600">
+              {/* Paid Orders */}
+              <div className="bg-emerald-50/70 dark:bg-emerald-500/10 border border-emerald-200/70 dark:border-emerald-500/20 rounded-2xl px-4 py-3.5 min-w-[135px]">
+                <div className="flex items-center justify-between gap-2 text-emerald-700 dark:text-emerald-300">
+                  <span className="text-[11px] uppercase font-bold tracking-wider">
+                    Paid Orders
+                  </span>
                   <CheckCircle2 size={15} />
-
-                  <span className="text-[11px] uppercase font-semibold">
-                    Paid
-                  </span>
                 </div>
-
-                <p className="text-xl font-bold text-green-700 mt-1">
-                  {paidOrders}
+                <p className="text-xl sm:text-2xl font-bold text-emerald-700 dark:text-emerald-300 mt-1.5 tabular-nums">
+                  {summary.paidOrders}
                 </p>
               </div>
 
-              <div className="bg-red-50 border border-red-100 rounded-2xl px-4 py-3 min-w-[120px]">
-                <div className="flex items-center gap-2 text-red-500">
+              {/* Unpaid Orders */}
+              <div className="bg-rose-50/70 dark:bg-rose-500/10 border border-rose-200/70 dark:border-rose-500/20 rounded-2xl px-4 py-3.5 min-w-[135px]">
+                <div className="flex items-center justify-between gap-2 text-rose-600 dark:text-rose-300">
+                  <span className="text-[11px] uppercase font-bold tracking-wider">
+                    Unpaid Orders
+                  </span>
                   <Circle size={15} />
-
-                  <span className="text-[11px] uppercase font-semibold">
-                    Unpaid
-                  </span>
                 </div>
-
-                <p className="text-xl font-bold text-red-600 mt-1">
-                  {unpaidOrders}
+                <p className="text-xl sm:text-2xl font-bold text-rose-700 dark:text-rose-300 mt-1.5 tabular-nums">
+                  {summary.unpaidOrders}
                 </p>
               </div>
 
-              <div className="bg-blue-50 border border-blue-100 rounded-2xl px-4 py-3 min-w-[150px]">
-                <div className="flex items-center gap-2 text-[#1C4672]">
-                  <CreditCard size={15} />
-
-                  <span className="text-[11px] uppercase font-semibold">
+              {/* Revenue */}
+              <div className="bg-[#F0F6FC] dark:bg-[#18263E] border border-[#1C4672]/15 dark:border-[#243958] rounded-2xl px-4 py-3.5 min-w-[155px]">
+                <div className="flex items-center justify-between gap-2 text-[#1C4672] dark:text-[#8FC0F4]">
+                  <span className="text-[11px] uppercase font-bold tracking-wider">
                     Revenue
                   </span>
+                  <CreditCard size={15} />
                 </div>
-
-                <p className="text-lg font-bold text-[#1C4672] mt-1">
-                  {formatMoney(totalRevenue)}
+                <p className="text-xl sm:text-2xl font-bold text-[#1C4672] dark:text-white mt-1.5 tabular-nums">
+                  {formatMoney(summary.totalRevenue)}
                 </p>
               </div>
-
             </div>
           </div>
         </div>
       </div>
 
-      {/* ===================================================
-          MAIN
-      =================================================== */}
+      {/* Main Content */}
+      <div className="max-w-7xl mx-auto px-4 md:px-6 py-5 md:py-6 space-y-4">
+        {/* Horizontal Status Navigation Tabs */}
+        <div
+          role="tablist"
+          aria-label="Order status navigation"
+          className="bg-white dark:bg-[#111C2E] border border-slate-200/80 dark:border-[#1E304A] rounded-2xl shadow-sm p-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar transition-colors"
+        >
+          {statusTabs.map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  if (tab.id === "paid" || tab.id === "unpaid") {
+                    setPaymentFilter("all");
+                  }
+                  setCurrentPage(1);
+                }}
+                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition cursor-pointer ${
+                  isActive
+                    ? "bg-[#1C4672] text-white shadow-xs"
+                    : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#18263E]"
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
+                    isActive
+                      ? "bg-white/20 text-white"
+                      : "bg-slate-100 dark:bg-[#18263E] text-slate-600 dark:text-slate-300"
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
 
-      <div className="max-w-7xl mx-auto px-4 md:px-6 py-5">
-
-        {/* =================================================
-            FILTER BAR
-        ================================================= */}
-
-        <div className="bg-white border rounded-2xl shadow-sm p-4 mb-5">
-
-          <div className="flex flex-col lg:flex-row gap-3">
-
-            {/* SEARCH */}
-
-            <div className="relative flex-1">
-
+        {/* Search & Filter Toolbar */}
+        <div className="bg-white dark:bg-[#111C2E] border border-slate-200/80 dark:border-[#1E304A] rounded-2xl shadow-sm p-4 transition-colors">
+          <div className="flex flex-col lg:flex-row lg:items-center gap-3">
+            {/* Search */}
+            <div className="relative flex-1 min-w-0">
               <Search
-                size={18}
-                className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+                size={17}
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
               />
-
               <input
                 value={search}
-                onChange={(e) =>
-                  setSearch(e.target.value)
-                }
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setCurrentPage(1);
+                }}
                 placeholder="Search customer, order ID, location or product..."
-                className="w-full h-12 rounded-xl border border-gray-200 bg-gray-50 pl-11 pr-4 outline-none text-sm focus:bg-white focus:border-[#4C86C4] focus:ring-2 focus:ring-[#8FC0F4]/20 transition"
+                aria-label="Search orders"
+                className="w-full h-[42px] rounded-xl border border-slate-200 dark:border-[#243958] bg-slate-50 dark:bg-[#0B1220] pl-10 pr-4 outline-none text-sm text-slate-700 dark:text-slate-200 placeholder:text-slate-400 focus:bg-white dark:focus:bg-[#111C2E] focus:border-[#1C4672] focus:ring-3 focus:ring-[#8FC0F4]/25 transition"
               />
-
             </div>
 
-            {/* FILTER */}
+            {/* Filter Selects + Reset */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:items-center gap-3 shrink-0">
+              <select
+                value={paymentFilter}
+                onChange={(e) => {
+                  setPaymentFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
+                aria-label="Filter by payment status"
+                className="w-full lg:w-40 py-2.5 leading-5 rounded-xl border border-slate-200 dark:border-[#243958] bg-slate-50 dark:bg-[#0B1220] px-3.5 text-sm text-slate-700 dark:text-slate-200 outline-none focus:border-[#1C4672] transition cursor-pointer"
+              >
+                <option value="all">All Payments</option>
+                <option value="paid">Paid Orders</option>
+                <option value="unpaid">Unpaid Orders</option>
+              </select>
 
-            <select
-              value={filter}
-              onChange={(e) =>
-                setFilter(e.target.value)
-              }
-              className="h-12 rounded-xl border border-gray-200 bg-gray-50 px-4 text-sm outline-none focus:border-[#4C86C4] lg:w-44"
-            >
-              <option value="all">
-                All Orders
-              </option>
+              <select
+                value={dateFilter}
+                onChange={(e) => {
+                  setDateFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
+                aria-label="Filter by date range"
+                className="w-full lg:w-36 py-2.5 leading-5 rounded-xl border border-slate-200 dark:border-[#243958] bg-slate-50 dark:bg-[#0B1220] px-3.5 text-sm text-slate-700 dark:text-slate-200 outline-none focus:border-[#1C4672] transition cursor-pointer"
+              >
+                <option value="all">All Dates</option>
+                <option value="today">Today</option>
+                <option value="7d">Last 7 Days</option>
+                <option value="30d">Last 30 Days</option>
+              </select>
 
-              <option value="paid">
-                Paid Orders
-              </option>
+              <select
+                value={sortOrder}
+                onChange={(e) => {
+                  setSortOrder(e.target.value);
+                  setCurrentPage(1);
+                }}
+                aria-label="Sort orders"
+                className="w-full lg:w-40 py-2.5 leading-5 rounded-xl border border-slate-200 dark:border-[#243958] bg-slate-50 dark:bg-[#0B1220] px-3.5 text-sm text-slate-700 dark:text-slate-200 outline-none focus:border-[#1C4672] transition cursor-pointer"
+              >
+                <option value="desc">Newest First</option>
+                <option value="asc">Oldest First</option>
+                <option value="total_desc">Highest Total</option>
+                <option value="total_asc">Lowest Total</option>
+              </select>
 
-              <option value="unpaid">
-                Unpaid Orders
-              </option>
-            </select>
-
-            {/* SORT */}
-
-            <select
-              value={sortOrder}
-              onChange={(e) =>
-                setSortOrder(e.target.value)
-              }
-              className="h-12 rounded-xl border border-gray-200 bg-gray-50 px-4 text-sm outline-none focus:border-[#4C86C4] lg:w-40"
-            >
-              <option value="desc">
-                Newest First
-              </option>
-
-              <option value="asc">
-                Oldest First
-              </option>
-            </select>
-
-          </div>
-
-          {/* RESULT COUNT */}
-
-          <div className="mt-3 text-xs text-gray-400">
-            Showing{" "}
-            <span className="font-semibold text-gray-600">
-              {processedOrders.length}
-            </span>{" "}
-            of{" "}
-            <span className="font-semibold text-gray-600">
-              {orders.length}
-            </span>{" "}
-            orders
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                disabled={!hasActiveFilters}
+                className="h-[42px] px-4 shrink-0 rounded-xl border border-slate-200 dark:border-[#243958] bg-white dark:bg-[#18263E] text-slate-600 dark:text-slate-200 text-sm font-semibold inline-flex items-center justify-center gap-2 hover:bg-slate-50 dark:hover:bg-[#1E304A] hover:text-[#1C4672] transition disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <RotateCcw size={15} />
+                <span>Reset</span>
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* =================================================
-            MOBILE
-        ================================================= */}
-
+        {/* Mobile Cards View */}
         <div className="md:hidden space-y-4">
-
-          {processedOrders.length === 0 && (
-            <div className="bg-white border rounded-2xl p-10 text-center">
-              <Package
-                size={38}
-                className="mx-auto text-gray-300 mb-3"
-              />
-
-              <h3 className="font-semibold text-gray-700">
+          {paginatedOrders.length === 0 ? (
+            <div className="bg-white dark:bg-[#111C2E] border border-slate-200/80 dark:border-[#1E304A] rounded-2xl p-10 text-center shadow-sm">
+              <Package size={36} className="mx-auto text-slate-300 dark:text-slate-600 mb-3" />
+              <h3 className="font-bold text-slate-800 dark:text-white">
                 No orders found
               </h3>
-
-              <p className="text-sm text-gray-400 mt-1">
-                Try changing your search or filter.
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                Try changing your search or filter criteria.
               </p>
             </div>
-          )}
-
-          <AnimatePresence>
-            {processedOrders.map((order) => {
-              const paid =
-                order.paymentStatus === true;
+          ) : (
+            paginatedOrders.map((order) => {
+              const paid = order.paymentStatus === true;
+              const derivedStatus =
+                order.orderStatus || (paid ? "completed" : "processing");
+              const statusMeta =
+                ORDER_STATUS_PILL[derivedStatus] || ORDER_STATUS_PILL.processing;
+              const StatusIcon = statusMeta.icon;
 
               return (
-                <motion.div
+                <div
                   key={order.firestoreId}
-                  initial={{
-                    opacity: 0,
-                    y: 12,
-                  }}
-                  animate={{
-                    opacity: 1,
-                    y: 0,
-                  }}
-                  exit={{
-                    opacity: 0,
-                    y: -8,
-                  }}
-                  className="bg-white border rounded-2xl shadow-sm overflow-hidden"
+                  onClick={() => openOrder(order)}
+                  className="bg-white dark:bg-[#111C2E] border border-slate-200/80 dark:border-[#1E304A] rounded-2xl shadow-sm overflow-visible cursor-pointer transition hover:border-[#4C86C4]/50"
                 >
+                  <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-[#1E304A] flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-bold text-base sm:text-lg text-[#1C4672] dark:text-[#8FC0F4] tracking-tight tabular-nums">
+                        #{order.id || order.firestoreId.slice(0, 8)}
+                      </p>
+                      <p className="text-xs text-slate-400 mt-1">
+                        {formatDate(order.date)}
+                      </p>
+                    </div>
 
-                  {/* CARD HEADER */}
-
-                  <div className="p-5 border-b">
-
-                    <div className="flex items-start justify-between gap-3">
-
-                      <div>
-                        <p className="text-[11px] text-gray-400 uppercase font-semibold tracking-wide">
-                          Order
-                        </p>
-
-                        <h2 className="font-bold text-lg text-[#1C4672]">
-                          #
-                          {order.id ||
-                            order.firestoreId.slice(
-                              0,
-                              8
-                            )}
-                        </h2>
-
-                        <p className="text-xs text-gray-400 mt-1">
-                          {formatDate(order.date)}
-                        </p>
-                      </div>
-
+                    <div className="flex items-center gap-2 shrink-0">
                       <span
-                        className={`px-3 py-1.5 rounded-full text-[11px] font-bold ${
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold ${
                           paid
-                            ? "bg-green-100 text-green-700"
-                            : "bg-red-100 text-red-700"
+                            ? "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-400/20"
+                            : "bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-400/20"
                         }`}
                       >
-                        {paid
-                          ? "PAID"
-                          : "UNPAID"}
+                        {paid ? "PAID" : "UNPAID"}
                       </span>
 
+                      <OrderActionMenu
+                        order={order}
+                        canApproveOrder={canApproveOrder}
+                        canEditOrder={canEditOrder}
+                        canDeleteOrder={canDeleteOrder}
+                        onView={openOrder}
+                        onPaymentToggle={handlePaymentStatusChange}
+                        onOrderStatusChange={handleOrderStatusChange}
+                        onDelete={(target) => {
+                          setOrderToDelete(target);
+                          setDeleteModalOpen(true);
+                        }}
+                      />
                     </div>
-
                   </div>
 
-                  {/* CARD BODY */}
-
-                  <div className="p-5 space-y-3">
-
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-blue-50 flex items-center justify-center text-[#1C4672]">
-                        <User size={17} />
-                      </div>
-
-                      <div>
-                        <p className="text-[11px] text-gray-400">
-                          Customer
-                        </p>
-
-                        <p className="text-sm font-semibold">
-                          {order.clientName ||
-                            "Not Assigned"}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-blue-50 flex items-center justify-center text-[#1C4672]">
-                        <MapPin size={17} />
-                      </div>
-
-                      <div className="min-w-0">
-                        <p className="text-[11px] text-gray-400">
-                          Location
-                        </p>
-
-                        <p className="text-sm font-medium truncate">
-                          {order.location ||
-                            "Not provided"}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-blue-50 flex items-center justify-center text-[#1C4672]">
-                        <ShoppingBag size={17} />
-                      </div>
-
-                      <div>
-                        <p className="text-[11px] text-gray-400">
-                          Items
-                        </p>
-
-                        <p className="text-sm font-medium">
-                          {order.items?.length || 0}{" "}
-                          item
-                          {order.items?.length ===
-                          1
-                            ? ""
-                            : "s"}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="pt-3 border-t flex items-center justify-between">
-
-                      <span className="text-sm text-gray-500">
-                        Order Total
+                  <div className="p-4 sm:p-5 space-y-2.5 text-sm">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-slate-500 dark:text-slate-400">
+                        Customer
                       </span>
-
-                      <span className="text-lg font-bold text-[#1C4672]">
-                        {formatMoney(
-                          order.total
-                        )}
+                      <span className="font-semibold text-slate-800 dark:text-slate-100 truncate">
+                        {order.clientName || "Not Assigned"}
                       </span>
-
                     </div>
 
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-slate-500 dark:text-slate-400">
+                        Location
+                      </span>
+                      <span className="font-medium text-slate-700 dark:text-slate-200 truncate max-w-[60%] text-right">
+                        {order.location || "Not provided"}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-slate-500 dark:text-slate-400">
+                        Status
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${statusMeta.className}`}
+                      >
+                        <StatusIcon size={12} />
+                        <span>{statusMeta.label}</span>
+                      </span>
+                    </div>
+
+                    <div className="pt-2.5 border-t border-slate-100 dark:border-[#1E304A] flex items-center justify-between">
+                      <span className="text-xs text-slate-400">
+                        {order.items?.length || 0}{" "}
+                        {order.items?.length === 1 ? "item" : "items"}
+                      </span>
+                      <span className="text-lg font-bold text-[#1C4672] dark:text-white tabular-nums">
+                        {formatMoney(order.total)}
+                      </span>
+                    </div>
                   </div>
-
-                  {/* CARD ACTION */}
-
-                  <div className="px-5 pb-5">
-
-                    <button
-                      onClick={() =>
-                        openOrder(order)
-                      }
-                      className="w-full h-11 rounded-xl bg-[#1C4672] hover:bg-[#16395d] text-white text-sm font-semibold flex items-center justify-center gap-2 transition"
-                    >
-                      View Order
-
-                      <ChevronRight size={17} />
-                    </button>
-
-                  </div>
-
-                </motion.div>
+                </div>
               );
-            })}
-          </AnimatePresence>
+            })
+          )}
         </div>
 
-        {/* =================================================
-            DESKTOP TABLE
-        ================================================= */}
-
-        <div className="hidden md:block bg-white border rounded-2xl shadow-sm overflow-hidden">
-
-          <div className="overflow-x-auto">
-
-            <table className="w-full">
-
-              <thead className="bg-gray-50 border-b">
-
-                <tr>
-
-                  <th className="px-6 py-4 text-left text-xs uppercase tracking-wide text-gray-500 font-bold">
-                    Order
+        {/* Desktop Orders Table */}
+        <div className="hidden md:block bg-white dark:bg-[#111C2E] border border-slate-200/80 dark:border-[#1E304A] rounded-2xl shadow-sm transition-colors">
+          <div className="overflow-x-auto rounded-t-2xl">
+            <table className="w-full min-w-[920px]">
+              <thead>
+                <tr className="bg-slate-50/90 dark:bg-[#18263E] border-b border-slate-200/80 dark:border-[#1E304A]">
+                  <th className="px-6 py-3.5 text-left text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-300 font-bold rounded-tl-2xl">
+                    Order ID
                   </th>
-
-                  <th className="px-6 py-4 text-left text-xs uppercase tracking-wide text-gray-500 font-bold">
+                  <th className="px-5 py-3.5 text-left text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-300 font-bold">
                     Customer
                   </th>
-
-                  <th className="px-6 py-4 text-left text-xs uppercase tracking-wide text-gray-500 font-bold">
+                  <th className="px-5 py-3.5 text-left text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-300 font-bold">
                     Date
                   </th>
-
-                  <th className="px-6 py-4 text-left text-xs uppercase tracking-wide text-gray-500 font-bold">
+                  <th className="px-5 py-3.5 text-left text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-300 font-bold">
                     Location
                   </th>
-
-                  <th className="px-6 py-4 text-left text-xs uppercase tracking-wide text-gray-500 font-bold">
+                  <th className="px-5 py-3.5 text-left text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-300 font-bold">
                     Total
                   </th>
-
-                  <th className="px-6 py-4 text-left text-xs uppercase tracking-wide text-gray-500 font-bold">
-                    Payment
+                  <th className="px-5 py-3.5 text-left text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-300 font-bold">
+                    Payment Status
                   </th>
-
-                  <th className="px-6 py-4 text-right"></th>
-
+                  <th className="px-6 py-3.5 text-right text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-300 font-bold rounded-tr-2xl">
+                    Actions
+                  </th>
                 </tr>
-
               </thead>
 
-              <tbody>
-
-                {processedOrders.length === 0 && (
+              <tbody className="divide-y divide-slate-100 dark:divide-[#1E304A]">
+                {paginatedOrders.length === 0 ? (
                   <tr>
-                    <td
-                      colSpan={7}
-                      className="py-14 text-center"
-                    >
-                      <Package
-                        size={40}
-                        className="mx-auto text-gray-300 mb-3"
-                      />
-
-                      <p className="font-semibold text-gray-600">
+                    <td colSpan={7} className="py-16 text-center">
+                      <div className="w-14 h-14 rounded-2xl bg-[#F0F6FC] dark:bg-[#18263E] flex items-center justify-center mx-auto mb-3 text-[#4C86C4] dark:text-[#8FC0F4]">
+                        <Package size={26} />
+                      </div>
+                      <p className="font-bold text-slate-700 dark:text-white text-sm">
                         No orders found
                       </p>
-
-                      <p className="text-sm text-gray-400 mt-1">
-                        Try changing your search
-                        or filter.
+                      <p className="text-xs text-slate-400 mt-1">
+                        Try adjusting your search query or status filters.
                       </p>
                     </td>
                   </tr>
-                )}
-
-                <AnimatePresence>
-                  {processedOrders.map((order) => {
-                    const paid =
-                      order.paymentStatus ===
-                      true;
+                ) : (
+                  paginatedOrders.map((order, index) => {
+                    const paid = order.paymentStatus === true;
+                    const derivedStatus =
+                      order.orderStatus || (paid ? "completed" : "processing");
+                    const statusMeta =
+                      ORDER_STATUS_PILL[derivedStatus] ||
+                      ORDER_STATUS_PILL.processing;
 
                     return (
-                      <motion.tr
+                      <tr
                         key={order.firestoreId}
-                        initial={{
-                          opacity: 0,
-                        }}
-                        animate={{
-                          opacity: 1,
-                        }}
-                        exit={{
-                          opacity: 0,
-                        }}
-                        className="border-b last:border-b-0 hover:bg-gray-50 transition"
+                        onClick={() => openOrder(order)}
+                        className="group hover:bg-[#F8FBFE] dark:hover:bg-[#162742] transition-colors duration-150 cursor-pointer"
                       >
-
-                        {/* ORDER */}
-
-                        <td className="px-6 py-5">
-
-                          <p className="font-bold text-[#1C4672]">
-                            #
-                            {order.id ||
-                              order.firestoreId.slice(
-                                0,
-                                8
-                              )}
+                        {/* Order ID */}
+                        <td className="px-6 py-4">
+                          <span className="font-bold text-sm text-[#1C4672] dark:text-[#8FC0F4] tabular-nums group-hover:underline">
+                            #{order.id || order.firestoreId.slice(0, 8)}
+                          </span>
+                          <p className="text-xs text-slate-400 mt-1">
+                            {order.items?.length || 0}{" "}
+                            {order.items?.length === 1 ? "item" : "items"}
                           </p>
-
-                          <p className="text-xs text-gray-400 mt-1">
-                            {order.items?.length ||
-                              0}{" "}
-                            item
-                            {order.items?.length ===
-                            1
-                              ? ""
-                              : "s"}
-                          </p>
-
                         </td>
 
-                        {/* CUSTOMER */}
-
-                        <td className="px-6 py-5">
-
-                          <p className="font-semibold text-sm">
-                            {order.clientName ||
-                              "Not Assigned"}
-                          </p>
-
-                        </td>
-
-                        {/* DATE */}
-
-                        <td className="px-6 py-5">
-
-                          <p className="text-sm">
-                            {formatDate(
-                              order.date
+                        {/* Customer */}
+                        <td className="px-5 py-4">
+                          <p className="font-semibold text-sm text-slate-800 dark:text-slate-100">
+                            {order.clientName || (
+                              <span className="text-slate-400 font-normal">
+                                Not Assigned
+                              </span>
                             )}
                           </p>
-
                         </td>
 
-                        {/* LOCATION */}
+                        {/* Date */}
+                        <td className="px-5 py-4">
+                          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                            {formatDate(order.date)}
+                          </p>
+                        </td>
 
-                        <td className="px-6 py-5 max-w-[220px]">
-
+                        {/* Location */}
+                        <td className="px-5 py-4 max-w-[220px]">
                           <div className="flex items-center gap-2">
-
                             <MapPin
-                              size={15}
-                              className="text-gray-400 shrink-0"
+                              size={14}
+                              className="text-slate-400 shrink-0"
                             />
+                            <span
+                              title={order.location || "Not provided"}
+                              className="text-sm text-slate-600 dark:text-slate-300 truncate"
+                            >
+                              {order.location || "Not provided"}
+                            </span>
+                          </div>
+                        </td>
 
-                            <span className="text-sm truncate">
-                              {order.location ||
-                                "Not provided"}
+                        {/* Total */}
+                        <td className="px-5 py-4">
+                          <span className="font-bold text-sm text-[#1C4672] dark:text-white tabular-nums whitespace-nowrap">
+                            {formatMoney(order.total)}
+                          </span>
+                        </td>
+
+                        {/* Payment Status & Order Status */}
+                        <td className="px-5 py-4">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                                paid
+                                  ? "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-400/20"
+                                  : "bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200/80 dark:border-rose-400/20"
+                              }`}
+                            >
+                              {paid ? (
+                                <CheckCircle2 size={12} />
+                              ) : (
+                                <Circle size={12} />
+                              )}
+                              <span>{paid ? "PAID" : "UNPAID"}</span>
                             </span>
 
+                            {derivedStatus === "cancelled" && (
+                              <span
+                                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${statusMeta.className}`}
+                              >
+                                {statusMeta.label}
+                              </span>
+                            )}
                           </div>
-
                         </td>
 
-                        {/* TOTAL */}
-
-                        <td className="px-6 py-5">
-
-                          <span className="font-bold text-[#1C4672]">
-                            {formatMoney(
-                              order.total
-                            )}
-                          </span>
-
-                        </td>
-
-                        {/* PAYMENT */}
-
-                        <td className="px-6 py-5">
-
-                          <span
-                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold ${
-                              paid
-                                ? "bg-green-100 text-green-700"
-                                : "bg-red-100 text-red-700"
-                            }`}
-                          >
-                            {paid ? (
-                              <CheckCircle2
-                                size={13}
-                              />
-                            ) : (
-                              <Circle
-                                size={13}
-                              />
-                            )}
-
-                            {paid
-                              ? "PAID"
-                              : "UNPAID"}
-                          </span>
-
-                        </td>
-
-                        {/* ACTION */}
-
-                        <td className="px-6 py-5 text-right">
-
-                          <button
-                            onClick={() =>
-                              openOrder(order)
-                            }
-                            className="w-9 h-9 rounded-xl hover:bg-gray-100 flex items-center justify-center ml-auto transition"
-                          >
-                            <MoreVertical
-                              size={18}
-                              className="text-gray-500"
+                        {/* Actions */}
+                        <td className="px-6 py-4 text-right">
+                          <div className="flex justify-end">
+                            <OrderActionMenu
+                              order={order}
+                              canApproveOrder={canApproveOrder}
+                              canEditOrder={canEditOrder}
+                              canDeleteOrder={canDeleteOrder}
+                              openUpward={
+                                paginatedOrders.length > 2 &&
+                                index >= paginatedOrders.length - 2
+                              }
+                              onView={openOrder}
+                              onPaymentToggle={handlePaymentStatusChange}
+                              onOrderStatusChange={handleOrderStatusChange}
+                              onDelete={(target) => {
+                                setOrderToDelete(target);
+                                setDeleteModalOpen(true);
+                              }}
                             />
-                          </button>
-
+                          </div>
                         </td>
-
-                      </motion.tr>
+                      </tr>
                     );
-                  })}
-                </AnimatePresence>
-
+                  })
+                )}
               </tbody>
-
             </table>
-
           </div>
         </div>
+
+        {/* Bottom Pagination */}
+        {processedOrders.length > 0 && (
+          <nav
+            aria-label="Orders pagination"
+            className="bg-white dark:bg-[#111C2E] border border-slate-200/80 dark:border-[#1E304A] rounded-2xl shadow-sm px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 transition-colors"
+          >
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              Showing{" "}
+              <span className="font-semibold text-slate-800 dark:text-white">
+                {startItem}–{endItem}
+              </span>{" "}
+              of{" "}
+              <span className="font-semibold text-slate-800 dark:text-white">
+                {processedOrders.length}
+              </span>{" "}
+              {processedOrders.length === 1 ? "order" : "orders"}
+            </p>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setCurrentPage(Math.max(1, safePage - 1))}
+                disabled={safePage <= 1}
+                className="h-9 px-3.5 rounded-xl border border-slate-200 dark:border-[#243958] bg-white dark:bg-[#18263E] text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 hover:bg-slate-50 dark:hover:bg-[#1E304A] hover:text-[#1C4672] transition disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <ChevronLeft size={16} />
+                <span>Prev</span>
+              </button>
+
+              <div className="flex items-center gap-1">
+                {Array.from({ length: totalPages }, (_, idx) => idx + 1)
+                  .filter(
+                    (pageNum) =>
+                      pageNum === 1 ||
+                      pageNum === totalPages ||
+                      Math.abs(pageNum - safePage) <= 1
+                  )
+                  .reduce((acc, pageNum, idx, arr) => {
+                    if (idx > 0 && pageNum - arr[idx - 1] > 1) {
+                      acc.push(`ellipsis-${pageNum}`);
+                    }
+                    acc.push(pageNum);
+                    return acc;
+                  }, [])
+                  .map((entry) =>
+                    typeof entry === "string" ? (
+                      <span
+                        key={entry}
+                        className="px-2 text-xs text-slate-400"
+                      >
+                        ...
+                      </span>
+                    ) : (
+                      <button
+                        key={entry}
+                        type="button"
+                        onClick={() => setCurrentPage(entry)}
+                        aria-current={entry === safePage ? "page" : undefined}
+                        className={`min-w-[36px] h-9 px-2.5 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer ${
+                          entry === safePage
+                            ? "bg-[#1C4672] text-white shadow-xs"
+                            : "border border-slate-200/80 dark:border-[#243958] bg-white dark:bg-[#18263E] text-slate-600 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1E304A]"
+                        }`}
+                      >
+                        {entry}
+                      </button>
+                    )
+                  )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setCurrentPage(Math.min(totalPages, safePage + 1))
+                }
+                disabled={safePage >= totalPages}
+                className="h-9 px-3.5 rounded-xl border border-slate-200 dark:border-[#243958] bg-white dark:bg-[#18263E] text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 hover:bg-slate-50 dark:hover:bg-[#1E304A] hover:text-[#1C4672] transition disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <span>Next</span>
+                <ChevronRight size={16} />
+              </button>
+            </div>
+          </nav>
+        )}
       </div>
 
-      {/* ===================================================
-          ORDER DRAWER
-      =================================================== */}
-
-      <AnimatePresence>
-        {drawerOpen && selectedOrder && (
-          <>
-            {/* OVERLAY */}
-
-            <motion.div
-              initial={{
-                opacity: 0,
-              }}
-              animate={{
-                opacity: 1,
-              }}
-              exit={{
-                opacity: 0,
-              }}
-              onClick={() =>
-                setDrawerOpen(false)
-              }
-              className="fixed inset-0 bg-[#071827]/60 backdrop-blur-sm z-40"
-            />
-
-            {/* DRAWER */}
-
-            <motion.div
-              initial={{
-                x: "100%",
-              }}
-              animate={{
-                x: 0,
-              }}
-              exit={{
-                x: "100%",
-              }}
-              transition={{
-                type: "spring",
-                damping: 28,
-                stiffness: 260,
-              }}
-              className="fixed right-0 top-0 h-dvh w-full md:w-[470px] bg-white shadow-2xl z-50 flex flex-col"
-            >
-
-              {/* DRAWER HEADER */}
-
-              <div className="relative bg-[#1C4672] text-white px-6 py-6 overflow-hidden">
-
-                <div className="absolute -top-16 -right-16 w-40 h-40 rounded-full bg-[#4C86C4]/30" />
-
-                <div className="absolute -bottom-20 -left-20 w-40 h-40 rounded-full bg-[#8FC0F4]/10" />
-
-                <div className="relative z-10 flex items-start justify-between">
-
-                  <div>
-
-                    <p className="text-[#8FC0F4] text-[11px] uppercase tracking-[0.18em] font-bold mb-1">
-                      Order Details
-                    </p>
-
-                    <h2 className="text-xl font-bold">
-                      #
-                      {selectedOrder.id ||
-                        selectedOrder.firestoreId.slice(
-                          0,
-                          8
-                        )}
-                    </h2>
-
-                    <p className="text-white/60 text-xs mt-1">
-                      {formatDate(
-                        selectedOrder.date
-                      )}
-                    </p>
-
-                  </div>
-
-                  <button
-                    onClick={() =>
-                      setDrawerOpen(false)
-                    }
-                    className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition"
-                  >
-                    <X size={18} />
-                  </button>
-
-                </div>
-
-              </div>
-
-              {/* DRAWER CONTENT */}
-
-              <div className="flex-1 overflow-y-auto">
-
-                <div className="p-6 space-y-7">
-
-                  {/* CUSTOMER */}
-
-                  <section>
-
-                    <div className="flex items-center justify-between mb-3">
-
-                      <div>
-                        <h3 className="font-bold text-[#1C4672]">
-                          Customer
-                        </h3>
-
-                        <p className="text-xs text-gray-400 mt-1">
-                          Customer information
-                        </p>
-                      </div>
-
-                      <User
-                        size={18}
-                        className="text-gray-300"
-                      />
-
-                    </div>
-
-                    <input
-                      type="text"
-                      disabled={!canEditOrder}
-                      value={
-                        selectedOrder.clientName ??
-                        ""
-                      }
-                      onChange={(e) => {
-                        if (!canEditOrder) return;
-                        const value =
-                          e.target.value;
-
-                        updateLocalOrderField(
-                          selectedOrder.firestoreId,
-                          "clientName",
-                          value
-                        );
-
-                        setSelectedOrder(
-                          (prev) =>
-                            prev
-                              ? {
-                                  ...prev,
-                                  clientName:
-                                    value,
-                                }
-                              : prev
-                        );
-                      }}
-                      onBlur={(e) => {
-                        if (!canEditOrder) return;
-                        handleClientNameBlur(
-                          selectedOrder.firestoreId,
-                          e.target.value
-                        );
-                      }}
-                      placeholder="Customer name"
-                      className="w-full border border-gray-200 bg-gray-50 rounded-xl px-4 py-3 text-sm outline-none focus:bg-white focus:border-[#4C86C4] focus:ring-2 focus:ring-[#8FC0F4]/20 transition disabled:opacity-60 disabled:cursor-not-allowed"
-                    />
-
-                  </section>
-
-                  {/* PAYMENT */}
-
-                  <section>
-
-                    <div className="flex items-center justify-between mb-3">
-
-                      <div>
-                        <h3 className="font-bold text-[#1C4672]">
-                          Payment Status
-                        </h3>
-
-                        <p className="text-xs text-gray-400 mt-1">
-                          Update payment confirmation
-                        </p>
-                      </div>
-
-                      <CreditCard
-                        size={18}
-                        className="text-gray-300"
-                      />
-
-                    </div>
-
-                    <select
-                      disabled={!canApproveOrder}
-                      value={
-                        selectedOrder.paymentStatus
-                          ? "paid"
-                          : "unpaid"
-                      }
-                      onChange={(e) => {
-                        if (!canApproveOrder) return;
-                        const isPaid =
-                          e.target.value ===
-                          "paid";
-
-                        updateLocalOrderField(
-                          selectedOrder.firestoreId,
-                          "paymentStatus",
-                          isPaid
-                        );
-
-                        setSelectedOrder(
-                          (prev) =>
-                            prev
-                              ? {
-                                  ...prev,
-                                  paymentStatus:
-                                    isPaid,
-                                }
-                              : prev
-                        );
-
-                        handlePaymentStatusChange(
-                          selectedOrder.firestoreId,
-                          isPaid
-                        );
-                      }}
-                      className={`w-full border rounded-xl px-4 py-3 text-sm font-semibold outline-none transition disabled:opacity-60 disabled:cursor-not-allowed ${
-                        selectedOrder.paymentStatus
-                          ? "border-green-200 bg-green-50 text-green-700"
-                          : "border-red-200 bg-red-50 text-red-700"
-                      }`}
-                    >
-                      <option value="unpaid">
-                        Unpaid
-                      </option>
-
-                      <option value="paid">
-                        Paid
-                      </option>
-                    </select>
-
-                  </section>
-
-                  {/* ORDER INFORMATION */}
-
-                  <section>
-
-                    <h3 className="font-bold text-[#1C4672] mb-3">
-                      Order Information
-                    </h3>
-
-                    <div className="rounded-2xl bg-gray-50 border border-gray-100 p-5 space-y-4">
-
-                      <div className="flex items-start gap-3">
-
-                        <CalendarDays
-                          size={17}
-                          className="text-[#4C86C4] mt-0.5"
-                        />
-
-                        <div>
-                          <p className="text-[11px] text-gray-400 uppercase font-semibold">
-                            Order Date
-                          </p>
-
-                          <p className="text-sm font-medium mt-1">
-                            {formatDate(
-                              selectedOrder.date
-                            )}
-                          </p>
-                        </div>
-
-                      </div>
-
-                      <div className="flex items-start gap-3">
-
-                        <MapPin
-                          size={17}
-                          className="text-[#4C86C4] mt-0.5"
-                        />
-
-                        <div>
-                          <p className="text-[11px] text-gray-400 uppercase font-semibold">
-                            Delivery Location
-                          </p>
-
-                          <p className="text-sm font-medium mt-1">
-                            {selectedOrder.location ||
-                              "Not provided"}
-                          </p>
-                        </div>
-
-                      </div>
-
-                      <div className="flex items-start gap-3">
-
-                        <Truck
-                          size={17}
-                          className="text-[#4C86C4] mt-0.5"
-                        />
-
-                        <div>
-                          <p className="text-[11px] text-gray-400 uppercase font-semibold">
-                            Delivery
-                          </p>
-
-                          <p className="text-sm font-medium mt-1">
-                            {selectedOrder.time
-                              ? new Date(
-                                  selectedOrder.time
-                                ).toLocaleString()
-                              : "--"}
-                          </p>
-                        </div>
-
-                      </div>
-
-                      <div className="flex items-start gap-3">
-
-                        <CreditCard
-                          size={17}
-                          className="text-[#4C86C4] mt-0.5"
-                        />
-
-                        <div>
-                          <p className="text-[11px] text-gray-400 uppercase font-semibold">
-                            Payment Method
-                          </p>
-
-                          <p className="text-sm font-medium mt-1">
-                            {selectedOrder.payment ||
-                              "Not specified"}
-                          </p>
-                        </div>
-
-                      </div>
-
-                    </div>
-
-                  </section>
-
-                  {/* ITEMS */}
-
-                  <section>
-
-                    <div className="flex items-center justify-between mb-3">
-
-                      <div>
-                        <h3 className="font-bold text-[#1C4672]">
-                          Ordered Items
-                        </h3>
-
-                        <p className="text-xs text-gray-400 mt-1">
-                          {selectedOrder.items
-                            ?.length || 0}{" "}
-                          item
-                          {selectedOrder.items
-                            ?.length === 1
-                            ? ""
-                            : "s"}
-                        </p>
-                      </div>
-
-                      <ShoppingBag
-                        size={18}
-                        className="text-gray-300"
-                      />
-
-                    </div>
-
-                    <div className="space-y-3">
-
-                      {selectedOrder.items
-                        ?.length ? (
-                        selectedOrder.items.map(
-                          (item, index) => (
-                            <div
-                              key={
-                                item.id ||
-                                `${item.productId}-${index}`
-                              }
-                              className="border border-gray-100 rounded-2xl p-4 bg-white shadow-sm"
-                            >
-
-                              <div className="flex items-start justify-between gap-4">
-
-                                <div className="min-w-0">
-
-                                  <p className="font-semibold text-sm text-gray-800">
-                                    {item.name ||
-                                      "Unnamed Product"}
-                                  </p>
-
-                                  {(item.volume ||
-                                    item.packSize) && (
-                                    <p className="text-xs text-gray-400 mt-1">
-                                      {item.volume &&
-                                        `${item.volume}`}
-                                      {item.volume &&
-                                        item.packSize &&
-                                        " • "}
-                                      {item.packSize &&
-                                        `${item.packSize}`}
-                                    </p>
-                                  )}
-
-                                  <p className="text-xs text-gray-500 mt-2">
-                                    Qty:{" "}
-                                    {item.qty}
-                                  </p>
-
-                                </div>
-
-                                <p className="font-bold text-sm text-[#1C4672] whitespace-nowrap">
-                                  {formatMoney(
-                                    Number(
-                                      item.price ||
-                                        0
-                                    ) *
-                                      Number(
-                                        item.qty ||
-                                          0
-                                      )
-                                  )}
-                                </p>
-
-                              </div>
-
-                            </div>
-                          )
-                        )
-                      ) : (
-                        <div className="rounded-2xl bg-gray-50 p-5 text-center text-sm text-gray-400">
-                          No items recorded.
-                        </div>
-                      )}
-
-                    </div>
-
-                  </section>
-
-                  {/* TOTAL */}
-
-                  <section>
-
-                    <div className="rounded-2xl bg-[#F5F9FD] border border-[#8FC0F4]/20 p-5">
-
-                      <div className="flex justify-between items-center">
-
-                        <span className="text-sm text-gray-500">
-                          Order Total
-                        </span>
-
-                        <span className="text-2xl font-bold text-[#1C4672]">
-                          {formatMoney(
-                            selectedOrder.total
-                          )}
-                        </span>
-
-                      </div>
-
-                    </div>
-
-                  </section>
-
-                </div>
-              </div>
-
-              {/* DRAWER FOOTER */}
-
-              {canDeleteOrder && (
-                <div className="border-t bg-white p-4">
-
-                  <button
-                    onClick={() => {
-                      setOrderToDelete(
-                        selectedOrder
-                      );
-
-                      setDeleteModalOpen(true);
-                    }}
-                    className="w-full h-11 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 border border-red-100 font-semibold text-sm flex items-center justify-center gap-2 transition"
-                  >
-                    <Trash2 size={17} />
-
-                    Delete Order
-                  </button>
-
-                </div>
-              )}
-
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
-
-      {/* ===================================================
-          DELETE MODAL
-      =================================================== */}
-
+      {/* Order Details Drawer */}
+      <OrderDetailsDrawer
+        open={drawerOpen}
+        order={selectedOrder}
+        canEditOrder={canEditOrder}
+        canApproveOrder={canApproveOrder}
+        canDeleteOrder={canDeleteOrder}
+        formatDate={formatDate}
+        formatMoney={formatMoney}
+        onClose={() => setDrawerOpen(false)}
+        onClientNameChange={handleClientNameChange}
+        onClientNameBlur={handleClientNameBlur}
+        onPaymentStatusChange={handlePaymentStatusChange}
+        onOrderStatusChange={handleOrderStatusChange}
+        onDeleteClick={(order) => {
+          setOrderToDelete(order);
+          setDeleteModalOpen(true);
+        }}
+      />
+
+      {/* Delete Modal */}
       <DeleteOrderModal
         open={deleteModalOpen}
         loading={deleting}
         orderId={orderToDelete?.id}
         onClose={() => {
           if (deleting) return;
-
           setDeleteModalOpen(false);
           setOrderToDelete(null);
         }}

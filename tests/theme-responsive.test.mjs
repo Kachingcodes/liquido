@@ -179,3 +179,42 @@ test("Storefront ProductImage renders uniform #015385 Liquido branded framing fo
   assert.ok(cart.includes("brandedFrame"));
   assert.ok(checkout.includes("brandedFrame"));
 });
+
+test("Redesigned Orders page includes summary cards, 6 status tabs, date/payment filters, action menu, and details drawer", () => {
+  const ordersPage = readRepoFile("app/admin/orders/page.js");
+  const drawer = readRepoFile("app/admin/orders/OrderDetailsDrawer.jsx");
+  const actionMenu = readRepoFile("app/admin/orders/OrderActionMenu.jsx");
+  const orderPatchRoute = readRepoFile("app/api/admin/orders/[id]/route.js");
+
+  for (const label of [
+    "Store Management",
+    "Total Orders",
+    "Paid Orders",
+    "Unpaid Orders",
+    "Revenue",
+    "All Orders",
+    "Processing",
+    "Completed",
+    "Cancelled",
+    "Last 7 Days",
+    "Highest Total",
+    "Order ID",
+    "Payment Status",
+  ]) {
+    assert.ok(ordersPage.includes(label), `Missing Orders UI element: ${label}`);
+  }
+
+  for (const drawerSection of [
+    "Customer Information",
+    "Order Status",
+    "Delivery &amp; Payment Details",
+    "Purchased Products",
+    "Order Total",
+  ]) {
+    assert.ok(drawer.includes(drawerSection), `Missing OrderDetailsDrawer section: ${drawerSection}`);
+  }
+
+  assert.ok(actionMenu.includes("View Order Details"));
+  assert.ok(actionMenu.includes("Delete Order"));
+  assert.ok(orderPatchRoute.includes("ALLOWED_ORDER_STATUSES"));
+});
