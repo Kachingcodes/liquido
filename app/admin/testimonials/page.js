@@ -21,6 +21,7 @@ import {
 import toast from "react-hot-toast";
 import { RequirePagePermission } from "../components/AccessGuard";
 import { useAdminAuth } from "../context/AdminAuthContext";
+import { useBodyScrollLock } from "@/app/hooks/useBodyScrollLock";
 
 const TestimonialsContent = () => {
   const { can } = useAdminAuth();
@@ -34,6 +35,8 @@ const TestimonialsContent = () => {
   const [deleting, setDeleting] = useState(false);
   const [selectedTestimonial, setSelectedTestimonial] =
     useState(null);
+
+  useBodyScrollLock(Boolean(selectedTestimonial));
 
   const [menuOpen, setMenuOpen] = useState(null);
 

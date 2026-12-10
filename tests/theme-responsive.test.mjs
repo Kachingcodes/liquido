@@ -220,3 +220,68 @@ test("Redesigned Orders page includes summary cards, 6 status tabs, date/payment
   assert.ok(actionMenu.includes("Delete Order"));
   assert.ok(orderPatchRoute.includes("ALLOWED_ORDER_STATUSES"));
 });
+
+test("ProductForm removes Product Information header, slide-out drawers lock background scroll, and liquid scrollbar styles/effects are wired", () => {
+  const productForm = readRepoFile("app/admin/products/ProductForm.jsx");
+  const productDetails = readRepoFile("app/admin/products/ProductDetails.jsx");
+  const orderDrawer = readRepoFile("app/admin/orders/OrderDetailsDrawer.jsx");
+  const cart = readRepoFile("app/liquidostores/Cart.jsx");
+  const categories = readRepoFile("app/admin/configuration/Categories.jsx");
+  const deliveryFees = readRepoFile("app/admin/configuration/DeliveryFees.jsx");
+  const faqs = readRepoFile("app/admin/configuration/FAQs.jsx");
+  const testimonialsAdmin = readRepoFile("app/admin/testimonials/page.js");
+  const reviewsDrawer = readRepoFile("app/liquidostores/components/Reviews.jsx");
+  const adminLayout = readRepoFile("app/admin/layout.jsx");
+  const topSide = readRepoFile("app/liquidostores/components/TopSide.jsx");
+  const scrollLockHook = readRepoFile("app/hooks/useBodyScrollLock.js");
+  const scrollEffects = readRepoFile("app/components/LiquidScrollbarEffects.jsx");
+  const rootLayout = readRepoFile("app/layout.js");
+  const css = readRepoFile("app/globals.css");
+
+  assert.ok(!productForm.includes("Product Information"));
+  assert.ok(!productForm.includes("Basic details about the product."));
+
+  assert.ok(scrollLockHook.includes("lockBackgroundScroll"));
+  assert.ok(scrollLockHook.includes("unlockBackgroundScroll"));
+  assert.ok(scrollLockHook.includes("useBodyScrollLock"));
+  assert.ok(scrollLockHook.includes("BackgroundScrollLock"));
+  assert.ok(scrollLockHook.includes("const docEl = document.documentElement"));
+  assert.ok(scrollLockHook.includes("docEl.style.overflow"));
+  assert.ok(scrollLockHook.includes("body.style.overflow"));
+
+  for (const fileText of [
+    productForm,
+    productDetails,
+    orderDrawer,
+    cart,
+    categories,
+    deliveryFees,
+    faqs,
+    testimonialsAdmin,
+    reviewsDrawer,
+    adminLayout,
+    topSide,
+  ]) {
+    assert.ok(fileText.includes("useBodyScrollLock"), "Drawer missing scroll lock hook import");
+  }
+
+  for (const rule of [
+    "::-webkit-scrollbar",
+    "::-webkit-scrollbar-track",
+    "::-webkit-scrollbar-thumb",
+    "::-webkit-scrollbar-thumb:hover",
+    "--liquido-scroll-bubbles",
+    "--liquido-scroll-thumb-bg",
+    "html.dark",
+    "@keyframes liquido-stream-ripple",
+    "@keyframes liquido-bubble-rise",
+  ]) {
+    assert.ok(css.includes(rule), `Missing liquid scrollbar CSS rule: ${rule}`);
+  }
+
+  assert.ok(scrollEffects.includes("pointer-events-none"));
+  assert.ok(scrollEffects.includes("prefers-reduced-motion: reduce"));
+  assert.ok(scrollEffects.includes("liquido-scroll-ripple"));
+  assert.ok(scrollEffects.includes("liquido-scroll-bubble"));
+  assert.ok(rootLayout.includes("<LiquidScrollbarEffects />"));
+});

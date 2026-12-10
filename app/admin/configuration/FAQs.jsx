@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Search, MoreVertical, X } from "lucide-react";
 import { useAdminAuth } from "../context/AdminAuthContext";
+import { BackgroundScrollLock } from "@/app/hooks/useBodyScrollLock";
 
 export default function Faqs() {
   const { can } = useAdminAuth();
@@ -420,6 +421,7 @@ export default function Faqs() {
                 md:w-[430px] md:rounded-none scrollbar-hide
               "
             >
+              <BackgroundScrollLock />
 
               {/* Header */}
 

@@ -3,6 +3,7 @@ import "./globals.css";
 import { Analytics } from "@vercel/analytics/react"; 
 import { StoreProvider } from "./context/StoreContext";
 import { ThemeProvider } from "./context/ThemeContext";
+import LiquidScrollbarEffects from "./components/LiquidScrollbarEffects";
 import { Suspense } from "react";
 
 const lato = Lato({
@@ -43,6 +44,7 @@ export default function RootLayout({ children }) {
           <Suspense fallback={null}>
             <StoreProvider>
               {children}
+              <LiquidScrollbarEffects />
               <Analytics/>
             </StoreProvider>
           </Suspense>

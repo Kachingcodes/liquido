@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Search, MoreVertical, X } from "lucide-react";
 import { useAdminAuth } from "../context/AdminAuthContext";
+import { BackgroundScrollLock } from "@/app/hooks/useBodyScrollLock";
 
 
 export default function DeliveryFees() {
@@ -385,6 +386,7 @@ return (
             md:w-[430px] md:rounded-none scrollbar-hide
             "
         >
+            <BackgroundScrollLock />
             {/* Header */}
             <div className="sticky top-0 bg-white border-b px-5 md:px-6 py-5 flex items-center justify-between">
             <div>

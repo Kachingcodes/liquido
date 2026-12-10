@@ -11,6 +11,10 @@ import { motion } from "framer-motion";
 
 import { useStore } from "@/app/context/StoreContext";
 import ThemeToggle from "../../components/ThemeToggle";
+import {
+  lockBackgroundScroll,
+  unlockBackgroundScroll,
+} from "@/app/hooks/useBodyScrollLock";
 
 const TopSide = () => {
     const router = useRouter();
@@ -40,6 +44,15 @@ const TopSide = () => {
         () => true,
         () => false
     );
+
+    useEffect(() => {
+        if (!leftSideOpen) return undefined;
+
+        lockBackgroundScroll();
+        return () => {
+            setTimeout(unlockBackgroundScroll, 300);
+        };
+    }, [leftSideOpen]);
 
     /*
     =========================================================

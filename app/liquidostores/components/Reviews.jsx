@@ -12,6 +12,7 @@ import {
 
 
 import ReviewForm from "./ReviewForm";
+import { useBodyScrollLock } from "@/app/hooks/useBodyScrollLock";
 
 const Reviews = ({ open, onClose }) => {
   const [reviews, setReviews] = useState([]);
@@ -23,6 +24,9 @@ const Reviews = ({ open, onClose }) => {
 
   // Controls the drawer animation
   const [isVisible, setIsVisible] = useState(false);
+
+  // Keep background locked while mounted (including 300ms exit transition)
+  useBodyScrollLock(mounted);
 
   /*
    * =========================================================

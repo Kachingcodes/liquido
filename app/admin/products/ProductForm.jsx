@@ -7,12 +7,12 @@ import {
   Trash2,
   Image as ImageIcon,
   Package,
-  Tag,
   Layers,
   Save,
 } from "lucide-react";
 import { CldImage } from "next-cloudinary";
 import toast from "react-hot-toast";
+import { useBodyScrollLock } from "@/app/hooks/useBodyScrollLock";
 
 const ProductForm = ({
   mode,
@@ -22,6 +22,8 @@ const ProductForm = ({
   onClose,
   onSuccess,
 }) => {
+  useBodyScrollLock(true);
+
   const emptyVariant = {
     variantId: crypto.randomUUID(),
     volume: "",
@@ -467,24 +469,6 @@ const ProductForm = ({
             {/* ================= BASIC INFORMATION ================= */}
 
             <section>
-
-              <div className="flex items-center gap-2 mb-4">
-
-                <div className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center">
-                  <Tag size={17} />
-                </div>
-
-                <div>
-                  <h3 className="font-semibold text-gray-900">
-                    Product Information
-                  </h3>
-
-                  <p className="text-xs text-gray-500">
-                    Basic details about the product.
-                  </p>
-                </div>
-
-              </div>
 
               <div className="space-y-4">
 

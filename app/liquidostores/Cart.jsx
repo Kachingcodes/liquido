@@ -1,5 +1,6 @@
 "use client";
 import { useStore } from "@/app/context/StoreContext";
+import { BackgroundScrollLock } from "@/app/hooks/useBodyScrollLock";
 import { AnimatePresence, motion } from "framer-motion";
 import { X, Trash2 } from "lucide-react";
 import { useRouter } from 'next/navigation';
@@ -67,11 +68,17 @@ export default function Cart() {
             transition={{ type: "spring", stiffness: 200, damping: 30 }}
             className="fixed top-0 right-0 h-dvh w-[min(100vw,24rem)] md:w-[400px] bg-white shadow-xl z-50 flex flex-col"
           >
+            <BackgroundScrollLock />
             {/* Header */}
             <div className="flex justify-between items-center p-4 border-b">
               <h2 className="text-xl font-semibold">Your Cart</h2>
-              <button onClick={toggleCart}>
-                <X size={24} className="cursor-pointer"/>
+              <button
+                type="button"
+                aria-label="Close cart"
+                onClick={toggleCart}
+                className="p-1.5 rounded-lg text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition cursor-pointer"
+              >
+                <X size={22} />
               </button>
             </div>
 

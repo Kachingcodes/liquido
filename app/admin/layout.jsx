@@ -6,22 +6,15 @@ import { Menu, X } from "lucide-react";
 import { Toaster } from "react-hot-toast";
 import { AdminAuthProvider } from "./context/AdminAuthContext";
 import ThemeToggle from "../components/ThemeToggle";
+import { BackgroundScrollLock } from "@/app/hooks/useBodyScrollLock";
 
 export default function AdminLayout({ children }) {
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
-    document.body.style.overflow = isOpen ? "hidden" : "";
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [isOpen]);
-
-  useEffect(() => {
     const handleResize = () => {
       if (window.innerWidth >= 768) {
         setIsOpen(false);
-        document.body.style.overflow = "";
       }
     };
     window.addEventListener("resize", handleResize);
@@ -56,6 +49,7 @@ export default function AdminLayout({ children }) {
                 transition={{ duration: 0.3 }}
                 className="fixed inset-y-0 left-0 w-[min(82vw,16rem)] h-dvh z-50 shadow-2xl"
               >
+                <BackgroundScrollLock />
                 <AdminSidebar onSelect={() => setIsOpen(false)} />
 
                 <button

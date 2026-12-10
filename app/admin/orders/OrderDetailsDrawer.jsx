@@ -16,6 +16,7 @@ import {
   XCircle,
 } from "lucide-react";
 import ProductImage from "../../liquidostores/components/ProductImage";
+import { BackgroundScrollLock } from "@/app/hooks/useBodyScrollLock";
 
 function formatDeliveryTime(value) {
   if (!value) return "—";
@@ -103,6 +104,7 @@ export default function OrderDetailsDrawer({
           aria-label="Order details panel"
           className="fixed right-0 top-0 h-dvh w-full md:w-[500px] bg-white dark:bg-[#111C2E] shadow-2xl z-50 flex flex-col border-l border-slate-200/80 dark:border-[#1E304A]"
         >
+          <BackgroundScrollLock />
           {/* Header */}
           <div className="relative bg-[#1C4672] text-white px-6 py-5 overflow-hidden shrink-0">
             <div className="relative z-10 flex items-start justify-between gap-4">

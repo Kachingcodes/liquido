@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Search, MoreVertical, X, Plus,
   Pencil, Trash2 } from "lucide-react";
 import { useAdminAuth } from "../context/AdminAuthContext";
+import { BackgroundScrollLock } from "@/app/hooks/useBodyScrollLock";
 
 export default function Categories() {
   const { can } = useAdminAuth();
@@ -527,6 +528,7 @@ const categoryOptions = currentCategory?.options || [];
                 md:inset-y-0 md:right-0 md:left-auto md:h-screen
                 md:w-[430px] md:rounded-none scrollbar-hide"
               >
+              <BackgroundScrollLock />
 
               {/* Header */}
               <div className="flex items-start justify-between border-b px-5 md:px-7 py-5 bg-white rounded-t-3xl">

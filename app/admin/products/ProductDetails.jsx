@@ -2,8 +2,11 @@
 
 import { X, Package, Tag, Layers3, Eye, EyeOff } from "lucide-react";
 import ProductImage from "../../liquidostores/components/ProductImage";
+import { useBodyScrollLock } from "@/app/hooks/useBodyScrollLock";
 
 const ProductDetails = ({ product, onClose }) => {
+  useBodyScrollLock(Boolean(product));
+
   if (!product) return null;
 
   const category =
