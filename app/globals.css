@@ -22,29 +22,29 @@ body {
    ========================================================= */
 
 :root {
-  --liquido-scroll-bubbles: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='56' viewBox='0 0 12 56'%3E%3Ccircle cx='4.2' cy='10' r='1.7' fill='%23ffffff' fill-opacity='0.34'/%3E%3Ccircle cx='8.4' cy='21' r='1.15' fill='%23e0f2fe' fill-opacity='0.44'/%3E%3Ccircle cx='3.4' cy='34' r='1.35' fill='%23ffffff' fill-opacity='0.28'/%3E%3Ccircle cx='7.8' cy='46' r='1.9' fill='%23bae6fd' fill-opacity='0.36'/%3E%3Ccircle cx='5.1' cy='51' r='0.9' fill='%23ffffff' fill-opacity='0.48'/%3E%3C/svg%3E");
-  --liquido-scroll-track: rgba(224, 242, 254, 0.68);
-  --liquido-scroll-track-border: rgba(14, 165, 233, 0.16);
-  --liquido-scroll-thumb-bg: var(--liquido-scroll-bubbles), linear-gradient(180deg, #38bdf8 0%, #0ea5e9 34%, #0284c7 70%, #015385 100%);
-  --liquido-scroll-thumb-hover-bg: var(--liquido-scroll-bubbles), linear-gradient(180deg, #67e8f9 0%, #38bdf8 34%, #0ea5e9 70%, #0284c7 100%);
-  --liquido-scroll-thumb-glow: inset 0 1px 2px rgba(255, 255, 255, 0.45), inset 0 -1px 2px rgba(1, 83, 133, 0.35);
+  --liquido-scroll-bubbles: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='56' viewBox='0 0 12 56'%3E%3Ccircle cx='4.2' cy='10' r='1.7' fill='%23ffffff' fill-opacity='0.36'/%3E%3Ccircle cx='8.4' cy='21' r='1.15' fill='%23e0f2fe' fill-opacity='0.46'/%3E%3Ccircle cx='3.4' cy='34' r='1.35' fill='%23ffffff' fill-opacity='0.3'/%3E%3Ccircle cx='7.8' cy='46' r='1.9' fill='%23bae6fd' fill-opacity='0.38'/%3E%3Ccircle cx='5.1' cy='51' r='0.9' fill='%23ffffff' fill-opacity='0.5'/%3E%3C/svg%3E");
+  --liquido-scroll-track: rgba(219, 234, 254, 0.9);
+  --liquido-scroll-track-border: rgba(59, 130, 246, 0.16);
+  --liquido-scroll-thumb-bg: var(--liquido-scroll-bubbles), linear-gradient(180deg, #22d3ee 0%, #0ea5e9 28%, #0066eb 70%, #0044b8 100%);
+  --liquido-scroll-thumb-hover-bg: var(--liquido-scroll-bubbles), linear-gradient(180deg, #67e8f9 0%, #38bdf8 28%, #0284c7 70%, #0052cc 100%);
+  --liquido-scroll-thumb-glow: inset 0 1px 2px rgba(255, 255, 255, 0.5), inset 0 -1px 2px rgba(0, 48, 135, 0.38);
 }
 
 html.dark {
-  --liquido-scroll-track: rgba(15, 29, 49, 0.86);
-  --liquido-scroll-track-border: rgba(56, 189, 248, 0.22);
-  --liquido-scroll-thumb-bg: var(--liquido-scroll-bubbles), linear-gradient(180deg, #67e8f9 0%, #22d3ee 32%, #0ea5e9 68%, #0369a1 100%);
-  --liquido-scroll-thumb-hover-bg: var(--liquido-scroll-bubbles), linear-gradient(180deg, #a5f3fc 0%, #67e8f9 32%, #22d3ee 68%, #0ea5e9 100%);
-  --liquido-scroll-thumb-glow: inset 0 1px 2px rgba(255, 255, 255, 0.5), inset 0 -1px 3px rgba(8, 47, 73, 0.55);
+  --liquido-scroll-track: rgba(19, 34, 56, 0.92);
+  --liquido-scroll-track-border: rgba(76, 134, 196, 0.28);
+  --liquido-scroll-thumb-bg: var(--liquido-scroll-bubbles), linear-gradient(180deg, #8fc0f4 0%, #4c86c4 36%, #295d94 74%, #1c4672 100%);
+  --liquido-scroll-thumb-hover-bg: var(--liquido-scroll-bubbles), linear-gradient(180deg, #b8dafa 0%, #689ed8 36%, #3870aa 74%, #225385 100%);
+  --liquido-scroll-thumb-glow: inset 0 1px 2px rgba(224, 242, 254, 0.45), inset 0 -1px 3px rgba(11, 18, 32, 0.55);
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #0ea5e9 rgba(224, 242, 254, 0.68);
+  scrollbar-color: #0066eb rgba(219, 234, 254, 0.9);
 }
 
 html.dark * {
-  scrollbar-color: #22d3ee rgba(15, 29, 49, 0.86);
+  scrollbar-color: #4c86c4 rgba(19, 34, 56, 0.92);
 }
 
 ::-webkit-scrollbar {
@@ -63,7 +63,7 @@ html.dark * {
   background-repeat: repeat-y, no-repeat;
   background-size: 100% 56px, 100% 100%;
   border-radius: 9999px;
-  border: 2px solid transparent;
+  border: 1.5px solid transparent;
   background-clip: padding-box;
   box-shadow: var(--liquido-scroll-thumb-glow);
   transition: filter 180ms ease, box-shadow 180ms ease;
@@ -136,11 +136,11 @@ html.is-scrolling ::-webkit-scrollbar-thumb {
 html.dark .liquido-scroll-ripple {
   background: linear-gradient(
     180deg,
-    rgba(103, 232, 249, 0.1) 0%,
-    rgba(34, 211, 238, 0.5) 35%,
-    rgba(224, 242, 254, 0.72) 50%,
-    rgba(14, 165, 233, 0.45) 65%,
-    rgba(3, 105, 161, 0.1) 100%
+    rgba(143, 192, 244, 0.12) 0%,
+    rgba(76, 134, 196, 0.5) 35%,
+    rgba(184, 218, 250, 0.68) 50%,
+    rgba(41, 93, 148, 0.46) 65%,
+    rgba(28, 70, 114, 0.14) 100%
   );
   background-size: 100% 200%;
 }
@@ -161,11 +161,11 @@ html.dark .liquido-scroll-ripple {
 html.dark .liquido-scroll-bubble {
   background: radial-gradient(
     circle at 32% 30%,
-    rgba(255, 255, 255, 0.92) 0%,
-    rgba(165, 243, 252, 0.62) 55%,
-    rgba(34, 211, 238, 0.22) 100%
+    rgba(255, 255, 255, 0.9) 0%,
+    rgba(143, 192, 244, 0.6) 55%,
+    rgba(76, 134, 196, 0.24) 100%
   );
-  box-shadow: 0 0 4px rgba(103, 232, 249, 0.55);
+  box-shadow: 0 0 4px rgba(143, 192, 244, 0.5);
 }
 
 @media (prefers-reduced-motion: reduce) {
